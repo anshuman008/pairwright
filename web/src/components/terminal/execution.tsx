@@ -51,7 +51,7 @@ export function openQuote(
   if (!Number.isFinite(value) || value <= 0)
     issue = "Enter a positive USD amount.";
   else if (blocked.has(symbol))
-    issue = `Your Phoenix account already has a ${symbol} position. Choose another market to track this pair separately.`;
+    issue = `Your Phoenix account already has a position in ${symbol}. Choose another market to track this pair separately.`;
   else if (market && market.status !== "active")
     issue = `${symbol} is unavailable for trading. Choose another market.`;
   else if (!market || !fresh || !(marks[symbol] > 0))
@@ -208,7 +208,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
           l.symbol +
           " is awaiting reconciliation.";
       if (!closing && taken.has(l.symbol))
-        issue = `Your Phoenix account already has a ${l.symbol} position.`;
+        issue = `Your Phoenix account already has a position in ${l.symbol}.`;
       const m = bySymbol[l.symbol],
         mark = quotes.marks[l.symbol];
       if (!m || m.status !== "active")
@@ -256,29 +256,52 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
     !state.signature &&
     /liquidity|fill|OrderIocMinimumNotMet/i.test(state.error ?? "");
   const verb = closing ? "Close" : "Open";
-  const title =
-    state.stage === "idle"
-      ? `${verb} ${pairName(legs)}?`
-      : state.stage === "confirmed"
-        ? closing
-          ? "Pair closed"
-          : "Pair opened"
-        : state.stage === "failed"
-          ? uncertain
-            ? "Confirmation pending"
-            : protectedFill
-              ? "Pair protected"
-              : rejected
-                ? "Signature declined"
-                : "Transaction failed"
-          : (
-              {
-                building: "Building transaction",
-                simulating: "Checking every leg",
-                signing: "Awaiting wallet approval",
-                confirming: "Confirming on Solana",
-              } as const
-            )[state.stage];
+  const transactionStages = {
+    building: ["Building transaction", "Preparing all legs together."],
+    simulating: [
+      "Checking every leg",
+      "Simulating the entire transaction against Phoenix.",
+    ],
+    signing: [
+      "Awaiting wallet approval",
+      "Review the transaction in your wallet.",
+    ],
+    confirming: [
+      "Confirming on Solana",
+      "Waiting for the network to confirm the signature.",
+    ],
+    confirmed: [
+      closing ? "Pair closed" : "Pair opened",
+      closing
+        ? "Both sides settled together."
+        : "All legs filled in one transaction.",
+    ],
+  };
+  let title = `${verb} ${pairName(legs)}?`;
+  let message = "";
+  if (state.stage === "failed") {
+    if (uncertain) {
+      title = "Confirmation pending";
+      message =
+        "Confirmation is taking longer. Check the transaction before retrying.";
+    } else if (protectedFill) {
+      title = "Pair protected";
+      const failed =
+        state.failedLeg != null ? legs[state.failedLeg]?.symbol : undefined;
+      message =
+        "This quote can’t fill every leg within your limits." +
+        (failed ? " Affected market: " + failed + "." : "") +
+        " Nothing was submitted.";
+    } else if (rejected) {
+      title = "Signature declined";
+      message = "Your draft is ready to review again.";
+    } else {
+      title = "Transaction failed";
+      message = state.error ?? "Refresh the account and review the quote.";
+    }
+  } else if (state.stage !== "idle") {
+    [title, message] = transactionStages[state.stage];
+  }
   return (
     <Context.Provider value={{ review, locked, pendingSymbols }}>
       {children}
@@ -366,25 +389,26 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
               </>
             ) : (
               <>
-                <p className="receiptcopy">
-                  {state.stage === "confirmed"
-                    ? closing
-                      ? "The pair settled in one transaction."
-                      : "All legs filled in one transaction."
-                    : protectedFill
-                      ? `This quote can’t fill every leg within your limits.${state.failedLeg != null && legs[state.failedLeg] ? " Affected market: " + legs[state.failedLeg].symbol + "." : ""} Nothing was submitted.`
-                      : uncertain
-                        ? "Confirmation is taking longer. Check the transaction before retrying."
-                        : rejected
-                          ? "Your draft is ready to review again."
-                          : state.stage === "failed"
-                            ? state.error
-                            : state.stage === "signing"
-                              ? "Review the transaction in your wallet."
-                              : state.stage === "confirming"
-                                ? "Waiting for the network to confirm the signature."
-                                : "Preparing and simulating all legs together."}
-                </p>
+                <p className="receiptcopy">{message}</p>
+                {state.legs &&
+                  ["signing", "confirming", "confirmed"].includes(
+                    state.stage,
+                  ) && (
+                    <dl className="details">
+                      {state.legs.map((l) => (
+                        <Row
+                          key={l.symbol}
+                          label={
+                            l.side === "long"
+                              ? "Buy " + l.symbol
+                              : "Sell " + l.symbol
+                          }
+                        >
+                          {l.units} @ limit {usd(l.limitPrice, true)}
+                        </Row>
+                      ))}
+                    </dl>
+                  )}
                 {state.signature && (
                   <a
                     className="all"

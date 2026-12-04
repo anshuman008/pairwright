@@ -2,7 +2,6 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useFunding, useMarkets, usePairs } from "@/hooks/use-phoenix";
-import { dailyCarryUsd } from "@/lib/phoenix/markets";
 import { MAX_LEGS, type ResolvedLeg, type Side } from "@/lib/phoenix/pair";
 import {
   accountIssue,
@@ -73,7 +72,7 @@ export function Trade() {
   const blocked = occupied(account, pairs);
   const { setVisible } = useWalletModal();
   const { review, locked, pendingSymbols } = useReview();
-  for (const symbol of pendingSymbols) blocked.add(symbol);
+  const unavailableSymbols = new Set([...blocked, ...pendingSymbols]);
   const symbols = legs.map((l) => l.symbol);
   const { marks, fresh, asOf } = useQuotes(symbols);
   const funding = useFunding(symbols);
@@ -88,6 +87,17 @@ export function Trade() {
       fresh,
     ),
   );
+  for (const [i, l] of legs.entries()) {
+    if (pendingSymbols.has(l.symbol)) {
+      quotes[i] = {
+        leg: undefined,
+        issue:
+          "A previous transaction for " +
+          l.symbol +
+          " is awaiting reconciliation.",
+      };
+    }
+  }
   const resolved = quotes.flatMap((q) => (q.leg ? [q.leg] : []));
   const complete = resolved.length === legs.length;
   const sum = (f: (leg: ResolvedLeg) => number) =>
@@ -101,12 +111,12 @@ export function Trade() {
   );
   const carry = sum((l) => {
     const rate = funding[l.symbol];
-    return rate
-      ? dailyCarryUsd(l.side === "long" ? l.units : -l.units, {
-          oracle: rate.oracle,
-          fundingDailyRate: rate.dailyRate,
-        })
-      : NaN;
+    if (!rate) return NaN;
+    const fundingNotional =
+      "oracle" in rate && typeof rate.oracle === "number" && rate.oracle > 0
+        ? l.units * rate.oracle
+        : l.notional;
+    return (l.side === "long" ? -1 : 1) * fundingNotional * rate.dailyRate;
   });
   let issue = accountIssue(user);
   if (!issue && account && margin + fees > account.withdrawableUsd)
@@ -289,7 +299,7 @@ export function Trade() {
           loading={catalog.loading}
           error={catalog.error}
           legs={legs}
-          blocked={blocked}
+          blocked={unavailableSymbols}
           onPick={pick}
           onDismiss={() => setPicker(null)}
         />
