@@ -1,0 +1,285 @@
+"use client";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useAccount, useMarks } from "@/hooks/use-phoenix";
+import type { MarketInfo } from "@/lib/phoenix/markets";
+import type { Side } from "@/lib/phoenix/pair";
+import { DEFAULT_SLIPPAGE } from "@/lib/phoenix/pair";
+
+export const usd = (n?: number | null, precise = false) =>
+  n == null || !Number.isFinite(n)
+    ? "—"
+    : n.toLocaleString("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits:
+          precise && Math.abs(n) < 1 && n !== 0
+            ? Math.min(10, Math.max(4, 1 - Math.floor(Math.log10(Math.abs(n)))))
+            : 2,
+      });
+export const ratio = (n?: number | null) =>
+  n != null && n > 0 && Number.isFinite(n)
+    ? n.toFixed(Math.min(12, Math.max(4, 3 - Math.floor(Math.log10(n)))))
+    : "—";
+export const slippage = (DEFAULT_SLIPPAGE * 100).toFixed(2) + "%";
+export type DraftLeg = { symbol: string; side: Side; amount: string };
+export const group = <T extends { side: Side }>(legs: T[], side: Side) =>
+  legs.filter((l) => l.side === side);
+export const pairName = (legs: { symbol: string; side: Side }[]) =>
+  ["long", "short"]
+    .map((side) =>
+      legs
+        .filter((l) => l.side === side)
+        .map((l) => l.symbol)
+        .join(" + "),
+    )
+    .join(" / ");
+export const afterHours = (m?: MarketInfo) =>
+  m?.isAfterHours
+    ? `${m.symbol} is trading after hours. Phoenix bounds its price ${m.afterHoursBand > 0 ? "to ±" + usd(m.afterHoursBand, true) + " from" : "around"} the session reference. Your ${slippage} slippage limit still applies.`
+    : "";
+const AccountContext = createContext<ReturnType<typeof useAccount> | null>(
+  null,
+);
+export function AccountProvider({ children }: { children: ReactNode }) {
+  const state = useAccount();
+  const account =
+    state.account?.authority === state.authority ? state.account : null;
+  return (
+    <AccountContext.Provider
+      value={{
+        ...state,
+        account,
+        loading: !!state.authority && !account && !state.error,
+      }}
+    >
+      {children}
+    </AccountContext.Provider>
+  );
+}
+export function usePhoenixAccount() {
+  return useContext(AccountContext)!;
+}
+export function useQuotes(symbols: string[]) {
+  const marks = useMarks(symbols);
+  const key = [...new Set(symbols)].sort().join(",");
+  const last = useRef({ marks, key, at: 0 });
+  const [arrival, setArrival] = useState({ key: "", asOf: 0, fresh: false });
+  useEffect(() => {
+    const changed = last.current.marks !== marks && last.current.key === key;
+    last.current = {
+      marks,
+      key,
+      at: changed ? Date.now() : last.current.key === key ? last.current.at : 0,
+    };
+    const check = () => {
+      const asOf = last.current.at;
+      const fresh =
+        Date.now() - asOf < 15000 && document.visibilityState === "visible";
+      setArrival((previous) =>
+        previous.key === key &&
+        previous.asOf === asOf &&
+        previous.fresh === fresh
+          ? previous
+          : { key, asOf, fresh },
+      );
+    };
+    const tick = setInterval(check, 1000);
+    const initial = setTimeout(check, 0);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(tick);
+      clearTimeout(initial);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [marks, key]);
+  return {
+    marks,
+    fresh: arrival.key === key && arrival.fresh,
+    asOf: arrival.asOf,
+  };
+}
+export function Dialog({
+  title,
+  children,
+  onDismiss,
+}: {
+  title: string;
+  children: ReactNode;
+  onDismiss: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const el = ref.current!;
+    const opener = document.activeElement as HTMLElement | null;
+    el.showModal();
+    return () => {
+      el.close();
+      opener?.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={id}
+      onCancel={(e) => {
+        e.preventDefault();
+        onDismiss();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) {
+          const r = ref.current!.getBoundingClientRect();
+          if (
+            e.clientX < r.left ||
+            e.clientX > r.right ||
+            e.clientY < r.top ||
+            e.clientY > r.bottom
+          )
+            onDismiss();
+        }
+      }}
+    >
+      <div className="dialoghead between">
+        <h2 className="sectiontitle" id={id}>
+          {title}
+        </h2>
+        <button
+          aria-label="Dismiss dialog"
+          className="iconbtn"
+          onClick={onDismiss}
+        >
+          ×
+        </button>
+      </div>
+      <div className="dialogbody">{children}</div>
+    </dialog>
+  );
+}
+export function SideLabel({ side }: { side: Side }) {
+  return (
+    <span className={`tag ${side}`}>
+      {side === "long" ? "↗ Long" : "↘ Short"}
+    </span>
+  );
+}
+export function Logo({
+  market,
+  symbol,
+}: {
+  market?: MarketInfo;
+  symbol: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className="coin"
+      style={
+        market?.logoUri
+          ? { backgroundImage: `url("${encodeURI(market.logoUri)}")` }
+          : undefined
+      }
+    >
+      {!market?.logoUri && symbol.slice(0, 2)}
+    </span>
+  );
+}
+export function AtomicJoin({
+  legs,
+  close = false,
+  stage = "",
+}: {
+  legs: { side: Side }[];
+  close?: boolean;
+  stage?: string;
+}) {
+  const settled = stage === "confirmed";
+  const action = close ? "close" : "open";
+  return (
+    <div className="join">
+      <svg viewBox="0 0 48 34" fill="none" aria-hidden="true" strokeWidth="2">
+        {legs.map((l, i) => {
+          const y = 5 + (i * 24) / Math.max(1, legs.length - 1);
+          return (
+            <path
+              key={i}
+              d={`M2 ${y}h9L22 17h12`}
+              stroke={l.side === "long" ? "var(--long)" : "var(--short)"}
+            />
+          );
+        })}
+        {settled ? (
+          <path d="m32 16 4 4 9-10" stroke="var(--long)" />
+        ) : (
+          <rect
+            className={stage === "confirming" ? "pulse" : ""}
+            x="33"
+            y="12"
+            width="10"
+            height="10"
+            rx="2"
+            stroke="var(--blue)"
+          />
+        )}
+      </svg>
+      <div>
+        <strong>One atomic transaction</strong>
+        <p>
+          {settled
+            ? `All ${legs.length} legs settled together.`
+            : legs.length === 2
+              ? `Both legs fill in full, or neither ${action}s.`
+              : `All ${legs.length} legs fill in full, or none ${action}.`}
+        </p>
+      </div>
+    </div>
+  );
+}
+export function Row({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+export function PhoenixLink() {
+  return (
+    <a
+      className="all"
+      target="_blank"
+      rel="noreferrer"
+      href="https://phoenix.trade"
+    >
+      Open in Phoenix ↗
+    </a>
+  );
+}
+export function accountIssue({
+  authority,
+  account,
+  error,
+  loading,
+}: ReturnType<typeof useAccount>) {
+  if (!authority) return "Connect a wallet to open this pair.";
+  if (error) return "Phoenix account unavailable. Try again.";
+  if (loading || !account) return "Checking your Phoenix account…";
+  if (account.state === "uninitialized")
+    return "Activate this wallet on Phoenix to trade. Access requires an invitation and depends on your region.";
+  if (!account.canTrade)
+    return "This Phoenix account cannot place market orders.";
+  return "";
+}
