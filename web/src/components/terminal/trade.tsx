@@ -1,0 +1,299 @@
+"use client";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { useFunding, useMarkets, usePairs } from "@/hooks/use-phoenix";
+import { dailyCarryUsd } from "@/lib/phoenix/markets";
+import { MAX_LEGS, type ResolvedLeg, type Side } from "@/lib/phoenix/pair";
+import {
+  accountIssue,
+  afterHours,
+  AtomicJoin,
+  group,
+  Row,
+  SideLabel,
+  slippage,
+  usd,
+  usePhoenixAccount,
+  useQuotes,
+  type DraftLeg,
+} from "./shared";
+import { Ideas, MarketPicker, type PickerTarget } from "./catalog";
+import { occupied, openQuote, useReview } from "./execution";
+import { RatioPanel } from "./ratio-panel";
+
+const initial: DraftLeg[] = [
+  { symbol: "NVDA", side: "long", amount: "500" },
+  { symbol: "AMD", side: "short", amount: "500" },
+];
+function validDraft(value: unknown): value is DraftLeg[] {
+  return (
+    Array.isArray(value) &&
+    value.length >= 2 &&
+    value.length <= MAX_LEGS &&
+    value.every(
+      (l) =>
+        l &&
+        typeof l.symbol === "string" &&
+        typeof l.amount === "string" &&
+        ["long", "short"].includes(l.side),
+    ) &&
+    new Set(value.map((l) => l.symbol)).size === value.length &&
+    new Set(value.map((l) => l.side)).size === 2
+  );
+}
+const draftEvent = "pairwright:draft-changed";
+function subscribeDraft(notify: () => void) {
+  window.addEventListener(draftEvent, notify);
+  return () => window.removeEventListener(draftEvent, notify);
+}
+export function Trade() {
+  const snapshot = useSyncExternalStore(
+    subscribeDraft,
+    () => sessionStorage.getItem("pairwright:draft"),
+    () => null,
+  );
+  const legs = useMemo(() => {
+    try {
+      const draft = JSON.parse(snapshot ?? "null");
+      if (validDraft(draft)) return draft;
+    } catch {}
+    return initial;
+  }, [snapshot]);
+  const [picker, setPicker] = useState<PickerTarget | null>(null);
+  const ticket = useRef<HTMLElement>(null);
+  const update = (next: DraftLeg[]) => {
+    const sorted = [...group(next, "long"), ...group(next, "short")];
+    sessionStorage.setItem("pairwright:draft", JSON.stringify(sorted));
+    window.dispatchEvent(new Event(draftEvent));
+  };
+  const catalog = useMarkets();
+  const user = usePhoenixAccount();
+  const { authority, account, refresh } = user;
+  const pairs = usePairs(authority);
+  const blocked = occupied(account, pairs);
+  const { setVisible } = useWalletModal();
+  const { review, locked, pendingSymbols } = useReview();
+  for (const symbol of pendingSymbols) blocked.add(symbol);
+  const symbols = legs.map((l) => l.symbol);
+  const { marks, fresh, asOf } = useQuotes(symbols);
+  const funding = useFunding(symbols);
+  const quotes = legs.map((l) =>
+    openQuote(
+      l.symbol,
+      l.side,
+      l.amount,
+      marks,
+      catalog.bySymbol,
+      blocked,
+      fresh,
+    ),
+  );
+  const resolved = quotes.flatMap((q) => (q.leg ? [q.leg] : []));
+  const complete = resolved.length === legs.length;
+  const sum = (f: (leg: ResolvedLeg) => number) =>
+    complete ? resolved.reduce((s, l) => s + f(l), 0) : NaN;
+  const gross = legs.every((l) => Number(l.amount) > 0)
+    ? legs.reduce((s, l) => s + Number(l.amount), 0)
+    : NaN;
+  const fees = sum((l) => l.feeUsd);
+  const margin = sum(
+    (l) => l.notional / catalog.bySymbol[l.symbol].maxLeverage,
+  );
+  const carry = sum((l) => {
+    const rate = funding[l.symbol];
+    return rate
+      ? dailyCarryUsd(l.side === "long" ? l.units : -l.units, {
+          oracle: rate.oracle,
+          fundingDailyRate: rate.dailyRate,
+        })
+      : NaN;
+  });
+  let issue = accountIssue(user);
+  if (!issue && account && margin + fees > account.withdrawableUsd)
+    issue = `This pair needs about ${usd(margin + fees)} including opening fees. You have ${usd(account.withdrawableUsd)} free. Reduce size by editing the legs, or add collateral on Phoenix.`;
+  const pick = (side: Side, symbol: string) => {
+    if (!picker) return;
+    update(
+      picker.replace
+        ? legs.map((l) => (l.symbol === picker.replace ? { ...l, symbol } : l))
+        : [...legs, { symbol, side, amount: "500" }],
+    );
+    setPicker(null);
+  };
+  return (
+    <main className="wrap workspace">
+      <div className="top">
+        <h1>Pair terminal</h1>
+        <span className="feed">PHOENIX PERPS</span>
+      </div>
+      <div className="layout">
+        <RatioPanel
+          legs={legs}
+          markets={catalog.bySymbol}
+          marks={marks}
+          fresh={fresh}
+        />
+        <aside className="ticket panel" ref={ticket} tabIndex={-1}>
+          <div className="between">
+            <h2 className="sectiontitle">Order ticket</h2>
+            <span className="count">
+              {legs.length} / {MAX_LEGS} legs
+            </span>
+          </div>
+          {legs.map((l, i) => {
+            const m = catalog.bySymbol[l.symbol];
+            return (
+              <div key={l.symbol} className="leg">
+                <div className="between">
+                  <SideLabel side={l.side} />
+                  <span className="mark">
+                    Mark {usd(marks[l.symbol], true)}
+                    {!fresh && asOf && marks[l.symbol] > 0
+                      ? " · " +
+                        new Date(asOf).toISOString().slice(11, 19) +
+                        " UTC"
+                      : ""}
+                  </span>
+                </div>
+                <div className="legbody">
+                  <button
+                    className="sym"
+                    aria-label={`Change ${l.side} market ${l.symbol}`}
+                    onClick={() =>
+                      setPicker({ side: l.side, replace: l.symbol })
+                    }
+                  >
+                    {l.symbol} <small>⌄</small>
+                  </button>
+                  <label className="notion">
+                    <input
+                      aria-label={`${l.symbol} ${l.side} amount in USD`}
+                      inputMode="decimal"
+                      value={l.amount}
+                      onChange={(e) => {
+                        if (/^\d*\.?\d*$/.test(e.target.value))
+                          update(
+                            legs.map((leg, j) =>
+                              i === j
+                                ? { ...leg, amount: e.target.value }
+                                : leg,
+                            ),
+                          );
+                      }}
+                    />
+                    <small>USD</small>
+                  </label>
+                </div>
+                {quotes[i].issue && (
+                  <p className="legnote">{quotes[i].issue}</p>
+                )}
+                {afterHours(m) && <p className="notice">{afterHours(m)}</p>}
+                {group(legs, l.side).length > 1 && (
+                  <button
+                    className="remove"
+                    onClick={() => update(legs.filter((leg) => leg !== l))}
+                  >
+                    Remove {l.symbol}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <div className="controls between">
+            <button
+              disabled={legs.length >= MAX_LEGS}
+              onClick={() => setPicker({ side: "long" })}
+            >
+              {legs.length >= MAX_LEGS ? "4-leg limit" : "＋ Add leg"}
+            </button>
+            <span className="slip">Slippage / leg &nbsp;{slippage}</span>
+          </div>
+          <AtomicJoin legs={legs} />
+          <dl className="details">
+            <Row label="Gross notional">{usd(gross)}</Row>
+            <Row label="Est. opening fees">{usd(fees)}</Row>
+            <Row label="Est. initial margin">{usd(margin)}</Row>
+            <Row label="Est. net funding / day">
+              {Number.isFinite(carry) ? (
+                <span className={carry >= 0 ? "long" : "short"}>
+                  {carry > 0 ? "+" : ""}
+                  {usd(carry, Math.abs(carry) < 0.01)}
+                </span>
+              ) : (
+                <span className="muted">Unavailable</span>
+              )}
+            </Row>
+            <div className="funds">
+              <dt>Free collateral</dt>
+              <dd>{usd(account?.withdrawableUsd)}</dd>
+            </div>
+          </dl>
+          {catalog.error && (
+            <p className="notice">
+              Phoenix market catalog unavailable.{" "}
+              <button onClick={() => location.reload()}>Retry</button>
+            </p>
+          )}
+          {issue && <p className="accountnote">{issue}</p>}
+          {account?.state === "uninitialized" ? (
+            <>
+              <a
+                className="cta"
+                href="https://phoenix.trade"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Activate on Phoenix ↗
+              </a>
+              <button className="secondary" onClick={refresh}>
+                Check activation
+              </button>
+            </>
+          ) : user.error && authority ? (
+            <button className="cta" onClick={refresh}>
+              Retry account lookup →
+            </button>
+          ) : (
+            <button
+              className="cta"
+              disabled={!!authority && (!!issue || !complete || locked)}
+              onClick={() => {
+                if (!authority) setVisible(true);
+                else if (!issue && complete)
+                  review({ authority, legs: resolved });
+              }}
+            >
+              {authority ? "Review pair" : "Connect wallet"} <span>→</span>
+            </button>
+          )}
+        </aside>
+        <Ideas
+          markets={catalog.bySymbol}
+          onLoad={(next) => {
+            update(next);
+            requestAnimationFrame(() => {
+              ticket.current?.focus();
+              ticket.current?.scrollIntoView({ block: "nearest" });
+            });
+          }}
+        />
+      </div>
+      <footer>
+        <span>Phoenix perpetuals · Solana mainnet</span>
+        <span>{fresh ? "Live marks" : "Awaiting fresh marks"}</span>
+      </footer>
+      {picker && (
+        <MarketPicker
+          target={picker}
+          markets={catalog.markets}
+          loading={catalog.loading}
+          error={catalog.error}
+          legs={legs}
+          blocked={blocked}
+          onPick={pick}
+          onDismiss={() => setPicker(null)}
+        />
+      )}
+    </main>
+  );
+}
