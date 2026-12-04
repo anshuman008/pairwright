@@ -1,14 +1,13 @@
 "use client";
 // Minimal functional harness for the core flow. The designed UI replaces this.
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useAccount, useMarkets, useMarks, usePairs, usePairTrade } from "@/hooks/use-phoenix";
 import { pairPnl } from "@/lib/pairs-store";
 import { solscanTx, type LegInput } from "@/lib/phoenix/pair";
 
 export function DevTrade() {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
   const { markets, loading } = useMarkets();
   const { authority, account, refresh } = useAccount();
   const pairs = usePairs(authority);

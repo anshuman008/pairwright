@@ -3,7 +3,8 @@
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { fetchFills, loadAccount, type AccountState } from "@/lib/phoenix/account";
-import { getMarks, loadMarkets, type MarketInfo } from "@/lib/phoenix/markets";
+import { getMarks, loadMarkets, loadMarketStats, type MarketInfo, type MarketStats } from "@/lib/phoenix/markets";
+import { loadHistory, type HistoryPoint, type HistoryWindow } from "@/lib/phoenix/history";
 import {
   buildCloseIxs,
   buildOpenIxs,
@@ -66,10 +67,7 @@ export function useAccount(intervalMs = 5_000) {
   const refresh = useCallback(() => setNonce((n) => n + 1), []);
 
   useEffect(() => {
-    if (!authority) {
-      setAccount(null);
-      return;
-    }
+    if (!authority) return;
     let alive = true;
     const tick = () =>
       loadAccount(authority)
@@ -83,7 +81,8 @@ export function useAccount(intervalMs = 5_000) {
     };
   }, [authority, intervalMs, nonce]);
 
-  return { authority, account, loading: Boolean(authority) && !account && !error, error, refresh };
+  const current = authority && account?.authority === authority ? account : null;
+  return { authority, account: current, loading: Boolean(authority) && !current && !error, error, refresh };
 }
 
 // ---------- locally tracked pairs ----------
@@ -147,24 +146,43 @@ export function usePairTrade() {
   );
 
   const open = useCallback(
-    async (inputs: LegInput[], slippage = DEFAULT_SLIPPAGE): Promise<PairRecord | null> => {
+    async (
+      inputs: LegInput[],
+      slippage = DEFAULT_SLIPPAGE,
+      /** Legs exactly as shown in review; when given, these sizes and limits are signed. */
+      reviewed?: ResolvedLeg[],
+    ): Promise<PairRecord | null> => {
       if (!publicKey) throw new Error("Connect a wallet first");
       const authority = publicKey.toBase58();
       try {
         setState({ stage: "building" });
-        const marks = await getMarks(inputs.map((l) => l.symbol));
-        const legs = resolveLegs(inputs, marks, bySymbol, slippage);
+        const fresh = await loadAccount(authority);
+        const overlap = inputs.find((l) => fresh.positions.some((p) => p.symbol === l.symbol));
+        if (overlap) {
+          setState({
+            stage: "failed",
+            error: `Your Phoenix account already has a ${overlap.symbol} position. Choose another market to track this pair separately.`,
+          });
+          return null;
+        }
+        const legs = reviewed ?? resolveLegs(inputs, await getMarks(inputs.map((l) => l.symbol)), bySymbol, slippage);
         const signature = await execute(await buildOpenIxs(authority, legs), legs);
         if (!signature) return null;
 
         // Record real fill prices (falls back to mark if indexer is slow).
         const fills = await fetchFills(authority, signature, 10_000).catch(() => []);
-        const pairLegs = legs.map((l) => ({
-          symbol: l.symbol,
-          side: l.side,
-          units: l.units,
-          entryPrice: fills.find((f) => f.symbol === l.symbol)?.price || l.mark,
-        }));
+        const pairLegs = legs.map((l) => {
+          const fill = fills.find((f) => f.symbol === l.symbol);
+          return {
+            symbol: l.symbol,
+            side: l.side,
+            units: fill ? Math.abs(fill.units) : l.units,
+            entryPrice: fill?.price || l.mark,
+            feesUsd: fill?.feesUsd,
+            /** false = mark-based estimate (indexer was slow). */
+            confirmedFill: Boolean(fill),
+          };
+        });
         const prices = Object.fromEntries(pairLegs.map((l) => [l.symbol, l.entryPrice]));
         const pair: PairRecord = {
           id: signature.slice(0, 16),
@@ -227,34 +245,85 @@ export function usePairTrade() {
 }
 
 // ---------- price history (for ratio chart) ----------
-export type HistoryWindow = "7D" | "30D" | "90D";
-
-export interface HistoryPoint {
-  /** Unix seconds (UTC), aligned across symbols. */
-  time: number;
-  /** Close/mark price per symbol at `time`; only timestamps where every symbol has a price. */
-  close: Record<string, number>;
-}
+export type { HistoryPoint, HistoryWindow };
 
 /**
- * Aligned price history for 1-4 symbols. Contract is stable; data source is
- * wired once the Phoenix candles endpoint is confirmed (until then
- * `unavailable` is true and `points` is empty — render the empty state).
+ * Aligned mark-close history for 1-4 symbols (7D = 1h bars, 30D = 4h, 90D = 1d).
+ * Timestamps missing in any symbol are dropped. `unavailable` when no data.
  */
 export function usePriceHistory(symbols: string[], window: HistoryWindow) {
-  void symbols;
-  void window;
-  return { points: [] as HistoryPoint[], loading: false, error: null as string | null, unavailable: true, source: "" };
+  const keyStr = [...new Set(symbols.filter(Boolean))].sort().join(",");
+  const [result, setResult] = useState<{ key: string; points: HistoryPoint[]; error: string | null }>({
+    key: "",
+    points: [],
+    error: null,
+  });
+  const reqKey = `${keyStr}|${window}`;
+  useEffect(() => {
+    if (!keyStr) return;
+    let alive = true;
+    loadHistory(keyStr.split(","), window)
+      .then((points) => alive && setResult({ key: reqKey, points, error: null }))
+      .catch((e) => alive && setResult({ key: reqKey, points: [], error: String(e?.message ?? e) }));
+    return () => {
+      alive = false;
+    };
+  }, [keyStr, window, reqKey]);
+  const fresh = result.key === reqKey;
+  const points = fresh ? result.points : [];
+  return {
+    points,
+    loading: Boolean(keyStr) && !fresh,
+    error: fresh ? result.error : null,
+    unavailable: fresh && points.length < 2,
+    source: "Phoenix mark-price candles",
+  };
 }
 
-// ---------- funding ----------
+// ---------- market stats + funding ----------
+let statsCache: { at: number; data: Record<string, MarketStats> } | null = null;
+
+/** Marks, 24h change, volume, OI and funding for every market (one request, polled). */
+export function useMarketStats(intervalMs = 10_000) {
+  const [stats, setStats] = useState<Record<string, MarketStats>>(statsCache?.data ?? {});
+  useEffect(() => {
+    let alive = true;
+    const tick = () =>
+      loadMarketStats()
+        .then((d) => {
+          statsCache = { at: Date.now(), data: d };
+          if (alive) setStats(d);
+        })
+        .catch(() => {});
+    tick();
+    const id = setInterval(tick, intervalMs);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [intervalMs]);
+  return stats;
+}
+
 export interface FundingInfo {
   /** Funding as a fraction of notional per day; positive = longs pay shorts. */
   dailyRate: number;
+  /** Phoenix's raw estimate: percentage points per hour. */
+  hourlyPct: number;
+  /** Oracle price used for funding notional. */
+  oracle: number;
 }
 
-/** Current funding per symbol; missing keys mean "Unavailable". Wired after research. */
+/** Current funding per symbol; missing keys mean "Unavailable". Use dailyCarryUsd() for $/day. */
 export function useFunding(symbols: string[]): Record<string, FundingInfo> {
-  void symbols;
-  return {};
+  const stats = useMarketStats();
+  const keyStr = [...new Set(symbols)].sort().join(",");
+  return useMemo(() => {
+    const out: Record<string, FundingInfo> = {};
+    for (const s of keyStr.split(",")) {
+      const st = stats[s];
+      if (st) out[s] = { dailyRate: st.fundingDailyRate, hourlyPct: st.fundingHourlyPct, oracle: st.oracle };
+    }
+    return out;
+  }, [stats, keyStr]);
 }
