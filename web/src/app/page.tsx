@@ -1,5 +1,3 @@
-import { DevTrade } from "@/components/dev-trade";
-
 export default function Home() {
-  return <DevTrade />;
+  return <main className="p-6 font-mono text-sm">Pairwright — UI in progress. Dev harness at /dev.</main>;
 }

@@ -225,3 +225,36 @@ export function usePairTrade() {
 
   return { state, open, close, reset };
 }
+
+// ---------- price history (for ratio chart) ----------
+export type HistoryWindow = "7D" | "30D" | "90D";
+
+export interface HistoryPoint {
+  /** Unix seconds (UTC), aligned across symbols. */
+  time: number;
+  /** Close/mark price per symbol at `time`; only timestamps where every symbol has a price. */
+  close: Record<string, number>;
+}
+
+/**
+ * Aligned price history for 1-4 symbols. Contract is stable; data source is
+ * wired once the Phoenix candles endpoint is confirmed (until then
+ * `unavailable` is true and `points` is empty — render the empty state).
+ */
+export function usePriceHistory(symbols: string[], window: HistoryWindow) {
+  void symbols;
+  void window;
+  return { points: [] as HistoryPoint[], loading: false, error: null as string | null, unavailable: true, source: "" };
+}
+
+// ---------- funding ----------
+export interface FundingInfo {
+  /** Funding as a fraction of notional per day; positive = longs pay shorts. */
+  dailyRate: number;
+}
+
+/** Current funding per symbol; missing keys mean "Unavailable". Wired after research. */
+export function useFunding(symbols: string[]): Record<string, FundingInfo> {
+  void symbols;
+  return {};
+}
