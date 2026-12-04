@@ -1,0 +1,231 @@
+// Build, simulate and confirm all-or-nothing multi-leg Phoenix transactions.
+// Every leg is an IOC market order with minBaseUnitsToFill = full size, so if
+// any leg can't fully fill inside its price limit the program errors and the
+// whole transaction (all legs) reverts.
+import { OrderFlags, Side as PhoenixSide } from "@ellipsis-labs/rise";
+import {
+  ComputeBudgetProgram,
+  Connection,
+  PublicKey,
+  TransactionInstruction,
+  TransactionMessage,
+  VersionedTransaction,
+} from "@solana/web3.js";
+import { Buffer } from "buffer";
+import { phoenix } from "./client";
+import type { MarketInfo } from "./markets";
+
+export type Side = "long" | "short";
+export const MAX_LEGS = 4;
+export const DEFAULT_SLIPPAGE = 0.01;
+const COMPUTE_UNITS_PER_LEG = 300_000;
+const PRIORITY_MICRO_LAMPORTS = 50_000;
+/** Instructions placed before the legs (CU limit + CU price). */
+const LEG_IX_OFFSET = 2;
+
+export interface LegInput {
+  symbol: string;
+  side: Side;
+  /** Target notional in USD. */
+  usd: number;
+}
+
+export interface ResolvedLeg extends LegInput {
+  /** Base units after flooring to the market's lot size. */
+  units: number;
+  mark: number;
+  /** Worst acceptable fill price (mark ± slippage). */
+  limitPrice: number;
+  notional: number;
+  feeUsd: number;
+  decimals: number;
+}
+
+export class LegTooSmallError extends Error {
+  constructor(public symbol: string, public minUsd: number) {
+    super(`${symbol}: size rounds to zero — minimum is about $${minUsd.toFixed(2)}`);
+  }
+}
+
+export function floorTo(x: number, decimals: number): number {
+  const step = 10 ** decimals;
+  return Math.floor(x * step + 1e-9) / step;
+}
+
+/** Turn USD targets into lot-aligned sizes and price limits. */
+export function resolveLegs(
+  legs: LegInput[],
+  marks: Record<string, number>,
+  markets: Record<string, MarketInfo>,
+  slippage = DEFAULT_SLIPPAGE,
+): ResolvedLeg[] {
+  if (legs.length === 0 || legs.length > MAX_LEGS) throw new Error(`1-${MAX_LEGS} legs required`);
+  return legs.map((leg) => {
+    const m = markets[leg.symbol];
+    const mark = marks[leg.symbol];
+    if (!m || !mark) throw new Error(`unknown market or price: ${leg.symbol}`);
+    const units = floorTo(leg.usd / mark, m.baseLotsDecimals);
+    if (units <= 0) throw new LegTooSmallError(leg.symbol, mark / 10 ** m.baseLotsDecimals);
+    const notional = units * mark;
+    return {
+      ...leg,
+      units,
+      mark,
+      limitPrice: leg.side === "long" ? mark * (1 + slippage) : mark * (1 - slippage),
+      notional,
+      feeUsd: notional * m.takerFee,
+      decimals: m.baseLotsDecimals,
+    };
+  });
+}
+
+// @solana/kit AccountRole: 0 READONLY, 1 WRITABLE, 2 READONLY_SIGNER, 3 WRITABLE_SIGNER
+interface KitInstruction {
+  programAddress: string;
+  accounts?: readonly { address: string; role: number }[];
+  data?: Uint8Array | ArrayLike<number>;
+}
+
+function toWeb3(ix: KitInstruction): TransactionInstruction {
+  return new TransactionInstruction({
+    programId: new PublicKey(ix.programAddress),
+    keys: (ix.accounts ?? []).map((a) => ({
+      pubkey: new PublicKey(a.address),
+      isSigner: a.role >= 2,
+      isWritable: a.role === 1 || a.role === 3,
+    })),
+    data: Buffer.from(ix.data ?? []),
+  });
+}
+
+async function marketOrderIx(
+  authority: string,
+  symbol: string,
+  isBuy: boolean,
+  units: number,
+  decimals: number,
+  limitPrice: number,
+  reduceOnly: boolean,
+): Promise<TransactionInstruction> {
+  const client = await phoenix();
+  const size = units.toFixed(decimals);
+  const orderPacket = await client.orderPackets.buildMarketOrderPacket({
+    symbol,
+    side: isBuy ? PhoenixSide.Bid : PhoenixSide.Ask,
+    baseUnits: size,
+    priceLimitUsd: limitPrice.toFixed(6),
+    minBaseUnitsToFill: size,
+    ...(reduceOnly ? { orderFlags: OrderFlags.ReduceOnly } : {}),
+  });
+  const ix = await client.ixs.buildPlaceMarketOrder({
+    // SDK uses branded string types for these.
+    authority: authority as never,
+    symbol: symbol as never,
+    orderPacket,
+    traderPdaIndex: 0,
+    traderSubaccountIndex: 0,
+  } as never);
+  return toWeb3(ix as unknown as KitInstruction);
+}
+
+/** One market order per leg; all must fully fill or the tx reverts. */
+export async function buildOpenIxs(authority: string, legs: ResolvedLeg[]) {
+  return Promise.all(
+    legs.map((l) => marketOrderIx(authority, l.symbol, l.side === "long", l.units, l.decimals, l.limitPrice, false)),
+  );
+}
+
+export interface CloseLeg {
+  symbol: string;
+  /** Signed position size to remove: >0 closes a long (sell), <0 closes a short (buy). */
+  units: number;
+  mark: number;
+  decimals: number;
+}
+
+/** Reduce-only orders: can only shrink existing positions, never flip or open. */
+export async function buildCloseIxs(authority: string, legs: CloseLeg[], slippage = DEFAULT_SLIPPAGE) {
+  return Promise.all(
+    legs.map((l) => {
+      const isBuy = l.units < 0;
+      const limit = isBuy ? l.mark * (1 + slippage) : l.mark * (1 - slippage);
+      return marketOrderIx(authority, l.symbol, isBuy, Math.abs(l.units), l.decimals, limit, true);
+    }),
+  );
+}
+
+export async function buildTx(
+  connection: Connection,
+  payer: PublicKey,
+  legIxs: TransactionInstruction[],
+): Promise<{ tx: VersionedTransaction; lastValidBlockHeight: number }> {
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+  const message = new TransactionMessage({
+    payerKey: payer,
+    recentBlockhash: blockhash,
+    instructions: [
+      ComputeBudgetProgram.setComputeUnitLimit({ units: COMPUTE_UNITS_PER_LEG * legIxs.length }),
+      ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICRO_LAMPORTS }),
+      ...legIxs,
+    ],
+  }).compileToV0Message();
+  return { tx: new VersionedTransaction(message), lastValidBlockHeight };
+}
+
+export interface SimResult {
+  ok: boolean;
+  unitsConsumed?: number;
+  /** Index into the legs array of the leg that failed, if known. */
+  failedLeg?: number;
+  reason?: string;
+  logs: string[];
+}
+
+/** Human-readable reason from Phoenix program logs. */
+export function explainFailure(logs: string[]): string {
+  const text = logs.join("\n");
+  if (text.includes("OrderIocMinimumNotMet"))
+    return "Not enough liquidity inside the price limit. Nothing was executed: all legs were reverted together.";
+  if (/insufficient|margin|collateral/i.test(text))
+    return "Not enough free collateral on Phoenix for this size.";
+  if (/ReduceOnly|reduce only/i.test(text)) return "Reduce-only order would increase the position.";
+  const programErr = logs.findLast((l) => l.includes("Program log:"));
+  return programErr?.replace("Program log: ", "") ?? "Transaction simulation failed.";
+}
+
+export async function simulate(connection: Connection, tx: VersionedTransaction): Promise<SimResult> {
+  const sim = await connection.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true });
+  const logs = sim.value.logs ?? [];
+  if (!sim.value.err) return { ok: true, unitsConsumed: sim.value.unitsConsumed, logs };
+  const err = sim.value.err as { InstructionError?: [number, unknown] } | string;
+  const ixIndex = typeof err === "object" && err.InstructionError ? err.InstructionError[0] : undefined;
+  return {
+    ok: false,
+    unitsConsumed: sim.value.unitsConsumed,
+    failedLeg: ixIndex !== undefined && ixIndex >= LEG_IX_OFFSET ? ixIndex - LEG_IX_OFFSET : undefined,
+    reason: explainFailure(logs),
+    logs,
+  };
+}
+
+/** Poll until confirmed (no websocket needed — works through the RPC proxy). */
+export async function confirm(
+  connection: Connection,
+  signature: string,
+  lastValidBlockHeight: number,
+  timeoutMs = 60_000,
+): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const { value } = await connection.getSignatureStatuses([signature]);
+    const s = value[0];
+    if (s?.err) throw new Error(`Transaction failed on-chain: ${JSON.stringify(s.err)}`);
+    if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) return;
+    if ((await connection.getBlockHeight("confirmed")) > lastValidBlockHeight)
+      throw new Error("Transaction expired before landing. Nothing was executed — safe to retry.");
+    await new Promise((r) => setTimeout(r, 1_000));
+  }
+  throw new Error("Timed out waiting for confirmation. Check Solscan before retrying.");
+}
+
+export const solscanTx = (sig: string) => `https://solscan.io/tx/${sig}`;
