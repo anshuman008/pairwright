@@ -15,8 +15,10 @@ export interface MarketInfo {
   status: string;
   /** Equity/commodity perps outside regular hours trade inside a price band. */
   isAfterHours: boolean;
-  /** Band half-width as a fraction when after hours (e.g. 0.05 = ±5%). 0 when unbounded. */
+  /** After-hours band half-width as a fraction (0.05 = ±5%); 0 during regular hours. */
   afterHoursBand: number;
+  /** Phoenix's raw after-hours radius in USD (absolute price distance); 0 when not reported. */
+  afterHoursRadiusUsd: number;
   nextTransitionUtc: string | null;
   featured: boolean;
 }
@@ -27,7 +29,11 @@ interface RawMarket {
   baseLotsDecimals: number;
   takerFee: number;
   leverageTiers: { maxLeverage: number }[];
-  commodityMetadata?: { isAfterHours?: boolean; afterHoursRadius?: { ui?: string } } | null;
+  commodityMetadata?: {
+    isAfterHours?: boolean;
+    afterHoursRadius?: { ui?: string };
+    lastKnownIndexPrice?: { ui?: string };
+  } | null;
   metadata?: {
     name?: string | null;
     assetClass?: string | null;
@@ -45,21 +51,30 @@ function toAssetClass(v: string | null | undefined): AssetClass {
 export async function loadMarkets(): Promise<MarketInfo[]> {
   const { markets } = await getJson<{ markets: RawMarket[] }>("/v1/view/exchange");
   return markets
-    .map((m) => ({
+    .map((m) => {
+      const maxLeverage = Math.max(...m.leverageTiers.map((t) => t.maxLeverage), 1);
+      const isAfterHours = Boolean(m.commodityMetadata?.isAfterHours);
+      const radiusUsd = Number(m.commodityMetadata?.afterHoursRadius?.ui ?? 0);
+      const lastIndex = Number(m.commodityMetadata?.lastKnownIndexPrice?.ui ?? 0);
+      // Docs: radius = last external price / max leverage, so fall back to 1/maxLeverage.
+      const band = !isAfterHours ? 0 : radiusUsd > 0 && lastIndex > 0 ? radiusUsd / lastIndex : 1 / maxLeverage;
+      return {
       symbol: m.symbol,
       name: m.metadata?.name ?? m.symbol,
       assetClass: toAssetClass(m.metadata?.assetClass),
       logoUri: m.metadata?.logoUri ?? null,
       color: m.metadata?.displayColor ?? null,
-      maxLeverage: Math.max(...m.leverageTiers.map((t) => t.maxLeverage), 1),
+      maxLeverage,
       takerFee: m.takerFee,
       baseLotsDecimals: m.baseLotsDecimals,
       status: m.marketStatus,
-      isAfterHours: Boolean(m.commodityMetadata?.isAfterHours),
-      afterHoursBand: Number(m.commodityMetadata?.afterHoursRadius?.ui ?? 0),
+      isAfterHours,
+      afterHoursBand: band,
+      afterHoursRadiusUsd: radiusUsd,
       nextTransitionUtc: m.metadata?.calendar?.nextMarketTransitionUtc ?? null,
       featured: Boolean(m.metadata?.classifications?.includes("featured")),
-    }))
+      };
+    })
     .sort((a, b) => a.symbol.localeCompare(b.symbol));
 }
 
@@ -72,4 +87,59 @@ export async function getMarks(symbols: string[]): Promise<Record<string, number
   const unique = [...new Set(symbols)];
   const prices = await Promise.all(unique.map(getMark));
   return Object.fromEntries(unique.map((s, i) => [s, prices[i]]));
+}
+
+export interface MarketStats {
+  symbol: string;
+  mark: number;
+  oracle: number;
+  /** 24h change as a fraction (0.05 = +5%). */
+  change24h: number;
+  volume24hUsd: number;
+  openInterest: number;
+  /** Current funding estimate, percentage points per hour (Phoenix units). */
+  fundingHourlyPct: number;
+  /** Funding as a fraction of notional per day; positive = longs pay shorts. */
+  fundingDailyRate: number;
+  timestampMs: number;
+}
+
+interface RawStats {
+  symbol: string;
+  timestamp_ms: string;
+  mark_price: number;
+  oracle_price: number;
+  prev_day_mark_price: number;
+  open_interest: number;
+  day_volume_usd: number;
+  current_funding_rate: number;
+}
+
+/** One request for every market: marks, 24h change, volume, OI, funding. */
+export async function loadMarketStats(): Promise<Record<string, MarketStats>> {
+  const { markets } = await getJson<{ markets: RawStats[] }>("/v1/markets/stats/latest");
+  return Object.fromEntries(
+    markets.map((m) => [
+      m.symbol,
+      {
+        symbol: m.symbol,
+        mark: m.mark_price,
+        oracle: m.oracle_price,
+        change24h: m.prev_day_mark_price > 0 ? m.mark_price / m.prev_day_mark_price - 1 : 0,
+        volume24hUsd: m.day_volume_usd,
+        openInterest: m.open_interest,
+        fundingHourlyPct: m.current_funding_rate,
+        fundingDailyRate: (m.current_funding_rate / 100) * 24,
+        timestampMs: Number(m.timestamp_ms),
+      },
+    ]),
+  );
+}
+
+/**
+ * Estimated funding cash flow per day for a position, at current rates.
+ * signedUnits > 0 for long. Positive result = user receives USD.
+ */
+export function dailyCarryUsd(signedUnits: number, stats: Pick<MarketStats, "oracle" | "fundingDailyRate">): number {
+  return -signedUnits * stats.oracle * stats.fundingDailyRate;
 }
