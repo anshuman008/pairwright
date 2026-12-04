@@ -5,6 +5,7 @@ import {
   ColorType,
   createChart,
   LineStyle,
+  type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
 import {
@@ -74,7 +75,8 @@ function Plot({ samples, cadence }: { samples: Sample[]; cadence: number }) {
   useEffect(() => {
     const el = element.current!;
     const chart = createChart(el, {
-      autoSize: true,
+      width: el.clientWidth,
+      height: el.clientHeight,
       layout: {
         background: { type: ColorType.Solid, color: "#11171e" },
         textColor: "#a2aebd",
@@ -85,7 +87,16 @@ function Plot({ samples, cadence }: { samples: Sample[]; cadence: number }) {
         vertLines: { visible: false },
         horzLines: { color: "#2b3541", style: LineStyle.Dashed },
       },
-      timeScale: { borderVisible: false },
+      timeScale: {
+        borderVisible: false,
+        tickMarkMaxCharacterLength: 7,
+        tickMarkFormatter: (time: Time) =>
+          new Date(Number(time) * 1000).toLocaleDateString("en-US", {
+            timeZone: "UTC",
+            month: "short",
+            day: "2-digit",
+          }),
+      },
       handleScroll: false,
       handleScale: false,
     });
@@ -119,7 +130,18 @@ function Plot({ samples, cadence }: { samples: Sample[]; cadence: number }) {
           : "";
     });
     chart.timeScale().fitContent();
-    return () => chart.remove();
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width > 0 && height > 0) {
+        chart.resize(Math.floor(width), Math.floor(height));
+        chart.timeScale().fitContent();
+      }
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      chart.remove();
+    };
   }, [samples, cadence]);
   return (
     <>

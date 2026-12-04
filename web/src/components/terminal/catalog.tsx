@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useMarketStats } from "@/hooks/use-phoenix";
+import { useMarks } from "@/hooks/use-phoenix";
 import type { MarketInfo } from "@/lib/phoenix/markets";
 import type { Side } from "@/lib/phoenix/pair";
 import { Dialog, Logo, SideLabel, usd, type DraftLeg } from "./shared";
@@ -201,7 +201,18 @@ export function MarketPicker({
     )
     .sort((a, b) => Number(b.featured) - Number(a.featured));
   const visible = matches.slice(page * 8, page * 8 + 8);
-  const stats = useMarketStats();
+  // Only subscribe to tradable markets on the visible page.
+  const marks = useMarks(
+    visible
+      .filter(
+        (m) =>
+          m.status === "active" &&
+          !blocked.has(m.symbol) &&
+          !legs.some((l) => l.symbol === m.symbol),
+      )
+      .map((m) => m.symbol),
+    30000,
+  );
   return (
     <Dialog
       title={target.replace ? "Choose a market" : "Add a leg"}
@@ -276,7 +287,7 @@ export function MarketPicker({
                 <small>{m.name}</small>
               </span>
               <span className="marketquote">
-                {reason || usd(stats[m.symbol]?.mark, true)}
+                {reason || usd(marks[m.symbol], true)}
                 <small>{m.maxLeverage}× max</small>
               </span>
             </button>

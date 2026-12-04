@@ -207,7 +207,11 @@ export function Positions() {
                           {usd(marks[l.symbol], true)}
                         </Row>
                         <Row label="Mark PnL">
-                          {usd(marks[l.symbol] > 0 ? pairPnl([l], marks) : NaN)}
+                          {usd(
+                            !altered && marks[l.symbol] > 0
+                              ? pairPnl([l], marks)
+                              : NaN,
+                          )}
                         </Row>
                       </dl>
                     </div>
