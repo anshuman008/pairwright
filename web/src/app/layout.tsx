@@ -1,31 +1,28 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import { Header } from "@/components/terminal/header";
+import { AccountProvider } from "@/components/terminal/shared";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
+import { ExecutionProvider } from "@/components/terminal/execution";
 export const metadata: Metadata = {
-  title: "Phoenix Pairs",
-  description: "Long/short pair trading on Phoenix perps. Every leg in one Solana transaction.",
+  title: "Pairwright · Phoenix perps",
+  description:
+    "Trade long/short pairs on Phoenix in one atomic Solana transaction.",
+  icons: { icon: "/icon.svg" },
 };
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
-        <Providers>{children}</Providers>
+    <html lang="en">
+      <body>
+        <Providers>
+          <AccountProvider>
+            <ExecutionProvider>
+              <Header />
+              {children}
+            </ExecutionProvider>
+          </AccountProvider>
+        </Providers>
       </body>
     </html>
   );

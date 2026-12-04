@@ -1,0 +1,421 @@
+"use client";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import Link from "next/link";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { useMarkets, usePairs, usePairTrade } from "@/hooks/use-phoenix";
+import type { AccountState } from "@/lib/phoenix/account";
+import type { PairRecord } from "@/lib/pairs-store";
+import type { MarketInfo } from "@/lib/phoenix/markets";
+import {
+  DEFAULT_SLIPPAGE,
+  LegTooSmallError,
+  resolveLegs,
+  solscanTx,
+  type ResolvedLeg,
+  type Side,
+} from "@/lib/phoenix/pair";
+import {
+  accountIssue,
+  afterHours,
+  AtomicJoin,
+  Dialog,
+  pairName,
+  Row,
+  slippage,
+  usd,
+  usePhoenixAccount,
+  useQuotes,
+} from "./shared";
+
+export function openQuote(
+  symbol: string,
+  side: Side,
+  amount: string,
+  marks: Record<string, number>,
+  markets: Record<string, MarketInfo>,
+  blocked: Set<string>,
+  fresh: boolean,
+) {
+  let issue = "";
+  let leg: ResolvedLeg | undefined;
+  const market = markets[symbol],
+    value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0)
+    issue = "Enter a positive USD amount.";
+  else if (blocked.has(symbol))
+    issue = `Your Phoenix account already has a ${symbol} position. Choose another market to track this pair separately.`;
+  else if (market && market.status !== "active")
+    issue = `${symbol} is unavailable for trading. Choose another market.`;
+  else if (!market || !fresh || !(marks[symbol] > 0))
+    issue = `Waiting for a fresh ${symbol} quote.`;
+  else
+    try {
+      [leg] = resolveLegs([{ symbol, side, usd: value }], marks, markets);
+    } catch (e) {
+      issue =
+        e instanceof LegTooSmallError
+          ? `This size rounds to 0 lots. Enter at least ${usd(Math.ceil(e.minUsd * 100) / 100)} for ${symbol} at the current mark.`
+          : "Quote unavailable.";
+    }
+  return { leg, issue };
+}
+export function changed(pair: PairRecord, account: AccountState) {
+  return pair.legs.some(
+    (l) =>
+      account.positions.find((p) => p.symbol === l.symbol)?.units !==
+      (l.side === "long" ? l.units : -l.units),
+  );
+}
+export function occupied(account: AccountState | null, pairs: PairRecord[]) {
+  return new Set([
+    ...(account?.positions ?? [])
+      .filter((p) => p.units !== 0)
+      .map((p) => p.symbol),
+    ...pairs
+      .filter((p) => p.status === "open")
+      .flatMap((p) => p.legs.map((l) => l.symbol)),
+  ]);
+}
+export type Intent = {
+  authority: string;
+  legs: ResolvedLeg[];
+  pair?: PairRecord;
+};
+type Pending = { signature: string; symbols: string[] };
+const pendingEvent = "pairwright:pending-changed";
+const pendingKey = (authority: string) =>
+  "pairwright:mainnet:0:pending:" + authority;
+function subscribePending(notify: () => void) {
+  window.addEventListener("storage", notify);
+  window.addEventListener(pendingEvent, notify);
+  return () => {
+    window.removeEventListener("storage", notify);
+    window.removeEventListener(pendingEvent, notify);
+  };
+}
+function parsePending(json: string): Pending[] {
+  try {
+    const records = JSON.parse(json);
+    return Array.isArray(records)
+      ? records.filter(
+          (p) =>
+            p && typeof p.signature === "string" && Array.isArray(p.symbols),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+function updatePending(authority: string, record: Pending, keep: boolean) {
+  const key = pendingKey(authority);
+  const raw = localStorage.getItem(key) ?? "[]";
+  const next = parsePending(raw).filter(
+    (p) => p.signature !== record.signature,
+  );
+  if (keep) next.push(record);
+  const json = JSON.stringify(next);
+  if (raw !== json) {
+    localStorage.setItem(key, json);
+    window.dispatchEvent(new Event(pendingEvent));
+  }
+}
+type ReviewContext = {
+  review: (intent: Intent) => void;
+  locked: boolean;
+  pendingSymbols: Set<string>;
+};
+const Context = createContext<ReviewContext | null>(null);
+export const useReview = () => useContext(Context)!;
+export function ExecutionProvider({ children }: { children: ReactNode }) {
+  const [intent, setIntent] = useState<Intent | null>(null),
+    [visible, setVisible] = useState(false);
+  const trade = usePairTrade();
+  const state = trade.state;
+  const user = usePhoenixAccount();
+  const { account, authority, refresh } = user;
+  const pairs = usePairs(authority);
+  const { bySymbol } = useMarkets();
+  const { wallet } = useWallet();
+  const quotes = useQuotes(intent?.legs.map((l) => l.symbol) ?? []);
+  const latch = useRef(false);
+  const closing = !!intent?.pair;
+  const uncertain =
+    state.stage === "failed" &&
+    !!state.signature &&
+    !/failed on-chain|expired before landing/i.test(state.error ?? "");
+  const busy = !["idle", "failed", "confirmed"].includes(state.stage);
+  const rawPending = useSyncExternalStore(
+    subscribePending,
+    () =>
+      authority ? (localStorage.getItem(pendingKey(authority)) ?? "[]") : "[]",
+    () => "[]",
+  );
+  const pending = parsePending(rawPending).filter(
+    (record) =>
+      !pairs.some(
+        (p) =>
+          p.openSig === record.signature || p.closeSig === record.signature,
+      ),
+  );
+  const pendingSymbols = new Set(pending.flatMap((p) => p.symbols));
+  useEffect(() => {
+    if (!intent || !state.signature) return;
+    const keep = state.stage === "confirming" || uncertain;
+    updatePending(
+      intent.authority,
+      { signature: state.signature, symbols: intent.legs.map((l) => l.symbol) },
+      keep,
+    );
+  }, [intent, state.signature, state.stage, uncertain]);
+  const locked = busy;
+  const review = (next: Intent) => {
+    if (
+      locked ||
+      latch.current ||
+      next.legs.some((l) => pendingSymbols.has(l.symbol))
+    )
+      return;
+    trade.reset();
+    setIntent(next);
+    setVisible(true);
+    refresh();
+  };
+  let issue = accountIssue(user);
+  if (intent) {
+    const taken = occupied(account, pairs);
+    if (intent.authority !== authority)
+      issue = "Reconnect the wallet that reviewed this pair.";
+    if (
+      closing &&
+      account &&
+      intent.pair &&
+      (changed(intent.pair, account) ||
+        !pairs.some((p) => p.id === intent.pair!.id && p.status === "open"))
+    )
+      issue = "Position changed on Phoenix. Review leg sizes before closing.";
+    for (const l of intent.legs) {
+      if (pendingSymbols.has(l.symbol))
+        issue =
+          "A previous transaction for " +
+          l.symbol +
+          " is awaiting reconciliation.";
+      if (!closing && taken.has(l.symbol))
+        issue = `Your Phoenix account already has a ${l.symbol} position.`;
+      const m = bySymbol[l.symbol],
+        mark = quotes.marks[l.symbol];
+      if (!m || m.status !== "active")
+        issue = `${l.symbol} is unavailable for trading.`;
+      if (!quotes.fresh || !(mark > 0))
+        issue = `Waiting for a fresh ${l.symbol} quote.`;
+      else if (Math.abs(mark / l.mark - 1) > DEFAULT_SLIPPAGE)
+        issue =
+          "The market moved outside your reviewed limits. Return to the ticket for a fresh quote.";
+    }
+  }
+  const legs = intent?.legs ?? [];
+  const margin = legs.reduce(
+    (s, l) => s + l.notional / (bySymbol[l.symbol]?.maxLeverage ?? 1),
+    0,
+  );
+  const fees = legs.reduce((s, l) => s + l.feeUsd, 0);
+  if (!closing && account && margin + fees > account.withdrawableUsd)
+    issue = "Free collateral no longer covers the estimated margin and fees.";
+  const submit = async () => {
+    if (!intent || issue || latch.current || !account || state.stage !== "idle")
+      return;
+    latch.current = true;
+    try {
+      if (intent.pair) await trade.close(intent.pair, account);
+      else
+        await trade.open(
+          intent.legs.map(({ symbol, side, usd }) => ({ symbol, side, usd })),
+        );
+      refresh();
+    } finally {
+      latch.current = false;
+    }
+  };
+  const dismiss = () => {
+    setVisible(false);
+    if (!locked) {
+      setIntent(null);
+      trade.reset();
+    }
+  };
+  const rejected = /reject|declin|cancel/i.test(state.error ?? "");
+  const protectedFill =
+    state.stage === "failed" &&
+    !state.signature &&
+    /liquidity|fill|OrderIocMinimumNotMet/i.test(state.error ?? "");
+  const verb = closing ? "Close" : "Open";
+  const title =
+    state.stage === "idle"
+      ? `${verb} ${pairName(legs)}?`
+      : state.stage === "confirmed"
+        ? closing
+          ? "Pair closed"
+          : "Pair opened"
+        : state.stage === "failed"
+          ? uncertain
+            ? "Confirmation pending"
+            : protectedFill
+              ? "Pair protected"
+              : rejected
+                ? "Signature declined"
+                : "Transaction failed"
+          : (
+              {
+                building: "Building transaction",
+                simulating: "Checking every leg",
+                signing: "Awaiting wallet approval",
+                confirming: "Confirming on Solana",
+              } as const
+            )[state.stage];
+  return (
+    <Context.Provider value={{ review, locked, pendingSymbols }}>
+      {children}
+      {pending.some((p) => p.signature !== state.signature) && (
+        <aside className="pendingbar">
+          {pending
+            .filter((p) => p.signature !== state.signature)
+            .map((p) => (
+              <div key={p.signature}>
+                {p.symbols.join(" / ")} · Awaiting reconciliation ·{" "}
+                <a
+                  href={solscanTx(p.signature)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Check status ↗
+                </a>
+              </div>
+            ))}
+        </aside>
+      )}
+      {intent && !visible && (
+        <button className="pendingbar" onClick={() => setVisible(true)}>
+          {title} · View transaction →
+        </button>
+      )}
+      {intent && visible && (
+        <Dialog title={title} onDismiss={dismiss}>
+          <div aria-live="polite">
+            <AtomicJoin legs={legs} close={closing} stage={state.stage} />
+            {state.stage === "idle" ? (
+              <>
+                {legs.map((l) => (
+                  <div key={l.symbol} className="reviewleg">
+                    <div className="between">
+                      <strong>{l.symbol}</strong>
+                      <span className={l.side}>
+                        {closing
+                          ? l.side === "long"
+                            ? "Sell to close"
+                            : "Buy to close"
+                          : l.side === "long"
+                            ? "↗ Buy long"
+                            : "↘ Sell short"}
+                      </span>
+                    </div>
+                    <dl className="details">
+                      <Row label="Base size">
+                        {l.units} {l.symbol}
+                      </Row>
+                      <Row label="Est. notional">{usd(l.notional)}</Row>
+                      <Row label="Est. worst fill price">
+                        {usd(l.limitPrice, true)}
+                      </Row>
+                    </dl>
+                    {afterHours(bySymbol[l.symbol]) && (
+                      <p className="notice">{afterHours(bySymbol[l.symbol])}</p>
+                    )}
+                  </div>
+                ))}
+                <dl className="details">
+                  <Row
+                    label={closing ? "Est. closing fees" : "Est. opening fees"}
+                  >
+                    {usd(fees)}
+                  </Row>
+                  {!closing && (
+                    <Row label="Est. initial margin">{usd(margin)}</Row>
+                  )}
+                  <Row label="Slippage / leg">{slippage}</Row>
+                  <Row label="Network cost (SOL)">See wallet estimate</Row>
+                </dl>
+                <p className="accountnote">
+                  Phoenix refreshes marks before simulation. The per-leg limit
+                  applies to that quote.
+                </p>
+                {issue && <p className="notice">{issue}</p>}
+                <button className="cta" disabled={!!issue} onClick={submit}>
+                  {verb} pair in {wallet?.adapter.name ?? "wallet"}{" "}
+                  <span>→</span>
+                </button>
+                <button className="secondary" onClick={dismiss}>
+                  Back to {closing ? "positions" : "edit"}
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="receiptcopy">
+                  {state.stage === "confirmed"
+                    ? closing
+                      ? "The pair settled in one transaction."
+                      : "All legs filled in one transaction."
+                    : protectedFill
+                      ? `This quote can’t fill every leg within your limits.${state.failedLeg != null && legs[state.failedLeg] ? " Affected market: " + legs[state.failedLeg].symbol + "." : ""} Nothing was submitted.`
+                      : uncertain
+                        ? "Confirmation is taking longer. Check the transaction before retrying."
+                        : rejected
+                          ? "Your draft is ready to review again."
+                          : state.stage === "failed"
+                            ? state.error
+                            : state.stage === "signing"
+                              ? "Review the transaction in your wallet."
+                              : state.stage === "confirming"
+                                ? "Waiting for the network to confirm the signature."
+                                : "Preparing and simulating all legs together."}
+                </p>
+                {state.signature && (
+                  <a
+                    className="all"
+                    href={solscanTx(state.signature)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    View on Solscan ↗
+                  </a>
+                )}
+                {state.stage === "confirmed" && (
+                  <Link className="cta" href="/positions" onClick={dismiss}>
+                    View positions →
+                  </Link>
+                )}
+                {state.stage === "failed" && !uncertain && (
+                  <button
+                    className="cta"
+                    onClick={() => {
+                      refresh();
+                      dismiss();
+                    }}
+                  >
+                    {protectedFill ? "Refresh quote" : "Review again"} →
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </Dialog>
+      )}
+    </Context.Provider>
+  );
+}
