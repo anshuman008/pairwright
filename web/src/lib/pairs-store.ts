@@ -8,6 +8,10 @@ export interface PairLeg {
   /** Unsigned base units opened for this pair. */
   units: number;
   entryPrice: number;
+  /** Actual opening fee for this leg, when indexed. */
+  feesUsd?: number;
+  /** True when units/entryPrice come from indexed fills, false when estimated from mark. */
+  confirmedFill?: boolean;
 }
 
 export interface PairRecord {
