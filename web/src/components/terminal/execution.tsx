@@ -237,6 +237,8 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       else
         await trade.open(
           intent.legs.map(({ symbol, side, usd }) => ({ symbol, side, usd })),
+          undefined,
+          intent.legs,
         );
       refresh();
     } finally {

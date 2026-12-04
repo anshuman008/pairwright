@@ -43,7 +43,7 @@ export const pairName = (legs: { symbol: string; side: Side }[]) =>
     .join(" / ");
 export const afterHours = (m?: MarketInfo) =>
   m?.isAfterHours
-    ? `${m.symbol} is trading after hours. Phoenix bounds its price ${m.afterHoursBand > 0 ? "to ±" + usd(m.afterHoursBand, true) + " from" : "around"} the session reference. Your ${slippage} slippage limit still applies.`
+    ? `${m.symbol} is trading after hours. Phoenix bounds its price ${m.afterHoursBand > 0 ? "to ±" + (m.afterHoursBand * 100).toFixed(1) + "% of" : "around"} the session reference. Your ${slippage} slippage limit still applies.`
     : "";
 const AccountContext = createContext<ReturnType<typeof useAccount> | null>(
   null,
