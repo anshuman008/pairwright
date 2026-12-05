@@ -201,7 +201,7 @@ export function MarketPicker({
     )
     .sort((a, b) => Number(b.featured) - Number(a.featured));
   const visible = matches.slice(page * 8, page * 8 + 8);
-  // Only subscribe to tradable markets on the visible page.
+  // Only show marks for tradable markets on the visible page.
   const marks = useMarks(
     visible
       .filter(
@@ -211,7 +211,6 @@ export function MarketPicker({
           !legs.some((l) => l.symbol === m.symbol),
       )
       .map((m) => m.symbol),
-    30000,
   );
   return (
     <Dialog
