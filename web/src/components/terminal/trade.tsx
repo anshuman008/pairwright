@@ -1,7 +1,6 @@
 "use client";
 import { Icon } from "./icon";
-import { Info } from "lucide-react";
-import type { ReactNode } from "react";
+import { TicketEstimate } from "./ticket-estimate";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useFunding, useMarkets, usePairs } from "@/hooks/use-phoenix";
@@ -48,24 +47,6 @@ function subscribeDraft(notify: () => void) {
   window.addEventListener(draftEvent, notify);
   return () => window.removeEventListener(draftEvent, notify);
 }
-function TicketEstimate({ label, description, children }: {
-  label: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="ticket-estimate">
-      <dt>
-        <details>
-          <summary>{label}<Info size={13} strokeWidth={1.5} aria-hidden="true" /></summary>
-          <p>{description}</p>
-        </details>
-      </dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
 export function Trade() {
   const snapshot = useSyncExternalStore(
     subscribeDraft,
@@ -163,7 +144,7 @@ export function Trade() {
     <main className="wrap workspace pair-workspace">
       <div className="top">
         <h1>Pair terminal</h1>
-        <span className="trade-venue">Phoenix perps <span className="feed-status" data-live={fresh}>{fresh ? "Live marks" : "Awaiting marks"}</span></span>
+        <span className="venue-label">Phoenix perps <span className="feed-status" data-live={fresh}>{fresh ? "Live marks" : "Awaiting marks"}</span></span>
       </div>
       <div className="layout">
         <RatioPanel

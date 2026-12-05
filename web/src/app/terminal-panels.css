@@ -1,0 +1,198 @@
+.ticket .ticket-heading {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #ffffff0c;
+}
+.ticket .ticket-heading h2 {
+  font-size: 20px;
+  font-weight: 465;
+  letter-spacing: -0.035em;
+}
+.ticket .join {
+  background: transparent;
+  border: 0;
+  border-block: 1px solid #ffffff0c;
+  border-radius: 0;
+  padding: 9px 0;
+}
+.ticket .join svg {
+  width: 36px;
+  height: 27px;
+}
+.ticket .join strong {
+  font-weight: 500;
+}
+.ticket .join p {
+  color: var(--muted);
+}
+.ticket-estimates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0;
+}
+.ticket-estimate {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 77px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid #ffffff0c;
+  background: var(--raised-surface);
+  box-shadow: var(--edge-light);
+}
+.ticket-estimate summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #afadb7;
+  list-style: none;
+}
+.ticket-estimate summary::-webkit-details-marker {
+  display: none;
+}
+.ticket-estimate summary svg {
+  flex: none;
+  align-self: center;
+  opacity: 0.8;
+}
+.ticket-estimate summary:hover,
+.ticket-estimate details[open] summary {
+  color: #eeeef0;
+}
+.ticket-estimate details p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 7px;
+}
+.ticket-estimate dd {
+  margin: 8px 0 0;
+  font-size: clamp(20px, 6.7cqi, 30px);
+  line-height: 1.12;
+  font-weight: 370;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+.ticket-estimate .estimate-unavailable {
+  font-size: 0.72em;
+  color: var(--muted);
+}
+.venue-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.feed-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #191a1e;
+  border-radius: 20px;
+  padding: 4px 8px;
+}
+.feed-status::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #96929e;
+}
+.feed-status[data-live="true"]::before {
+  background: var(--long);
+}
+
+.ticket {
+  container-type: inline-size;
+}
+.pw-shell .accent-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--brand-edge);
+  border-radius: 7px;
+  background: var(--brand-tint);
+  color: var(--brand-accent);
+  font:
+    500 13px/1.4 "DM Sans Variable",
+    sans-serif;
+}
+.pw-shell .accent-action:hover:enabled,
+.pw-shell a.accent-action:hover {
+  background: #332c42;
+}
+.pw-shell .accent-action .terminal-icon {
+  width: 15px;
+  height: 15px;
+}
+.pw-shell .panel.metric-tile,
+.pw-shell .summary > .panel {
+  background: var(--raised-surface);
+  box-shadow: var(--edge-light);
+}
+.pw-shell .panel.metric-feature {
+  background: var(--brand-wash);
+  border-color: var(--brand-edge);
+}
+.pw-shell
+  :is(
+    .positionmetrics dd,
+    .exit-parts dd,
+    .carry-sources dd,
+    .carry-ticket .details dd,
+    .choice-yield
+  ) {
+  font-family: var(--figure-font);
+  font-variant-numeric: tabular-nums;
+}
+.pw-shell .position-empty-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--brand-tint);
+  border-radius: 12px;
+  color: var(--brand-accent);
+}
+.pw-shell .position-empty-icon .terminal-icon {
+  color: inherit;
+  width: 24px;
+  height: 24px;
+}
+.pw-shell .positioncard {
+  border-top-color: var(--brand-edge);
+}
+.pw-shell .positioncard summary,
+.pw-shell .positioncard .all {
+  color: var(--brand-accent);
+}
+
+.pair-emblems {
+  display: inline-flex;
+  align-items: center;
+  isolation: isolate;
+  padding-right: 2px;
+}
+.pair-emblems .coin {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  box-shadow: 0 0 0 2px #151417;
+}
+.pair-emblems .coin + .coin {
+  margin-left: -10px;
+}
+
+.position-market-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}

@@ -3,6 +3,7 @@ import "@fontsource-variable/dm-sans/standard.css";
 import "@fontsource-variable/geist/index.css";
 import "./globals.css";
 import "./shell.css";
+import "./terminal-panels.css";
 import "./market-picker.css";
 import { Providers } from "@/components/providers";
 import { TerminalShell } from "@/components/terminal/header";

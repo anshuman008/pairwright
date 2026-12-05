@@ -73,8 +73,8 @@ body {
 }
 .site-rail nav a[aria-current="page"] {
   color: var(--text);
-  border-color: #ac87ed33;
-  background: linear-gradient(110deg, #332a46, #211e28);
+  border-color: var(--brand-edge);
+  background: var(--brand-selection);
 }
 .site-rail nav a[aria-current="page"] .terminal-icon {
   color: var(--brand-accent);

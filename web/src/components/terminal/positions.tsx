@@ -13,6 +13,7 @@ import {
 } from "@/lib/phoenix/pair";
 import {
   accountIssue,
+  Logo,
   pairName,
   PhoenixLink,
   ratio,
@@ -61,7 +62,7 @@ export function Positions() {
     <main className="wrap workspace">
       <div className="top">
         <h1>Positions</h1>
-        <span className="feed">PHOENIX PERPS</span>
+        <span className="venue-label">Phoenix perps</span>
       </div>
       <div className="summary">
         {[
@@ -69,7 +70,7 @@ export function Positions() {
           ["Free collateral", usd(account?.withdrawableUsd)],
           ["Open pairs on this device", authority ? pairs.length : "—"],
         ].map(([label, value]) => (
-          <div className="panel" key={label}>
+          <div className={label === "Account collateral" ? "panel metric-feature" : "panel"} key={label}>
             <span className="k">{label}</span>
             <strong className="value">{value}</strong>
           </div>
@@ -103,7 +104,7 @@ export function Positions() {
                 Build a pair <Icon name="next" />
               </Link>
               {!authority && (
-                <button className="outline" onClick={() => setVisible(true)}>
+                <button className="accent-action" onClick={() => setVisible(true)}>
                   Connect wallet
                 </button>
               )}
@@ -137,9 +138,16 @@ export function Positions() {
             return (
               <article className="panel positioncard" key={pair.id}>
                 <div className="between">
-                  <h3>{pairName(pair.legs)}</h3>
+                  <h3 className="position-market-name">
+                    <span className="pair-emblems" aria-hidden="true">
+                      {pair.legs.map((leg) => (
+                        <Logo key={leg.symbol} market={bySymbol[leg.symbol]} symbol={leg.symbol} />
+                      ))}
+                    </span>
+                    {pairName(pair.legs)}
+                  </h3>
                   <button
-                    className="outline"
+                    className="accent-action"
                     disabled={!executable}
                     onClick={() =>
                       authority &&

@@ -163,7 +163,7 @@ export function CarryReplay() {
             className="replay-metrics"
             aria-label="Paper position summary"
           >
-            <article className="panel metric-tile leading" data-low={below}>
+            <article className="panel metric-tile leading metric-feature" data-low={below}>
               <h2>Modeled free margin</h2>
               <strong>{usd(row.margin)}</strong>
               <div className="meter-row">
@@ -328,7 +328,7 @@ export function CarryReplay() {
                         </td>
                         <td>
                           <button
-                            className="btn silver event-jump"
+                            className="accent-action event-jump"
                             aria-label={"Inspect " + e.name.toLowerCase()}
                             onClick={() => inspect(e.hour)}
                           >
@@ -350,7 +350,7 @@ export function CarryReplay() {
               </p>
             </div>
             <LiveExit key={capital} row={row} />
-            <Link className="all" href="/carry">
+            <Link className="all accent-action" href="/carry">
               Open carry ticket <Icon name="next" />
             </Link>
           </section>

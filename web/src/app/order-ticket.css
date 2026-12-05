@@ -1,16 +1,6 @@
 .pair-ticket {
   --ticket-pad: clamp(14px, 1.4vw, 21px);
   padding: var(--ticket-pad);
-  container-type: inline-size;
-}
-.pair-ticket .ticket-heading {
-  padding-bottom: 14px;
-  border-bottom: 1px solid #ffffff0c;
-}
-.pair-ticket .ticket-heading h2 {
-  font-size: 20px;
-  font-weight: 465;
-  letter-spacing: -0.035em;
 }
 .ticket-heading .count,
 .pair-ticket .controls button {
@@ -63,80 +53,6 @@
 .pair-ticket .controls button:enabled:hover {
   border-color: #ffffff35;
 }
-.pair-ticket .join {
-  background: transparent;
-  border: 0;
-  border-block: 1px solid #ffffff0c;
-  border-radius: 0;
-  padding: 9px 0;
-}
-.pair-ticket .join svg {
-  width: 36px;
-  height: 27px;
-}
-.pair-ticket .join strong {
-  font-weight: 500;
-}
-.pair-ticket .join p {
-  color: var(--muted);
-}
-.ticket-estimates {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin: 14px 0;
-}
-.ticket-estimate {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-width: 0;
-  min-height: 77px;
-  padding: 10px 12px;
-  border-radius: 11px;
-  border: 1px solid #ffffff0c;
-  background: var(--raised-surface);
-  box-shadow: var(--edge-light);
-}
-.ticket-estimate summary {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 5px;
-  font-size: 12px;
-  line-height: 1.35;
-  color: #afadb7;
-  list-style: none;
-}
-.ticket-estimate summary::-webkit-details-marker {
-  display: none;
-}
-.ticket-estimate summary svg {
-  flex: none;
-  align-self: center;
-  opacity: 0.8;
-}
-.ticket-estimate summary:hover,
-.ticket-estimate details[open] summary {
-  color: #eeeef0;
-}
-.ticket-estimate details p {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 7px;
-}
-.ticket-estimate dd {
-  margin: 8px 0 0;
-  font-size: clamp(20px, 6.7cqi, 30px);
-  line-height: 1.12;
-  font-weight: 370;
-  letter-spacing: -0.045em;
-  overflow-wrap: anywhere;
-}
-.ticket-estimate .estimate-unavailable {
-  font-size: 0.72em;
-  color: var(--muted);
-}
 .funding-credit {
   color: #76e486;
 }
@@ -164,53 +80,11 @@
 .pair-workspace .layout {
   grid-template-rows: auto 1fr;
 }
-.trade-venue {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.feed-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: #191a1e;
-  border-radius: 20px;
-  padding: 4px 8px;
-}
-.feed-status::before {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #96929e;
-}
-.feed-status[data-live="true"]::before {
-  background: var(--long);
-}
 .pair-analytics .charthead {
-  background:
-    radial-gradient(ellipse at 0% 0%, #a180e51d, transparent 70%),
-    linear-gradient(110deg, #19161f, #101114);
+  background: var(--brand-wash);
   border-radius: inherit;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
-}
-.pair-emblems {
-  display: inline-flex;
-  align-items: center;
-  isolation: isolate;
-  padding-right: 2px;
-}
-.pair-emblems .coin {
-  position: relative;
-  width: 32px;
-  height: 32px;
-  box-shadow: 0 0 0 2px #151417;
-}
-.pair-emblems .coin + .coin {
-  margin-left: -10px;
 }
 .pair-analytics .pair-emblems .coin {
   width: 37px;
