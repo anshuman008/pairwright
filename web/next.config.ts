@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  serverExternalPackages: ["web-push", "@triton-one/yellowstone-grpc"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

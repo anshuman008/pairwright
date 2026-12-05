@@ -49,14 +49,13 @@ export function CarryReview({
   onDismiss: () => void;
 }) {
   const { account, refresh } = usePhoenixAccount();
-  const { state, quote, open, close } = useCarryTrade();
+  const { state, quote, quoteClose, open, close } = useCarryTrade();
   const [preview, setPreview] = useState<CarryPlan>();
   const [error, setError] = useState("");
   const sent = useRef(false);
   useEffect(() => {
-    if (record) return;
     let active = true;
-    quote(asset, amount)
+    (record ? quoteClose(record) : quote(asset, amount))
       .then((p) => {
         if (active) setPreview(p);
       })
@@ -66,7 +65,7 @@ export function CarryReview({
     return () => {
       active = false;
     };
-  }, [asset, amount, quote, record]);
+  }, [asset, amount, quote, quoteClose, record]);
   const plan = state.plan ?? preview;
   const busy = ["quoting", "simulating", "signing", "confirming"].includes(
     state.stage,
@@ -91,12 +90,12 @@ export function CarryReview({
     margin + plan.short.feeUsd > openingBudget(account.withdrawableUsd)
       ? "The hedge and fee exceed your budget after reserving 10% of free Phoenix collateral."
       : "");
-  const ready = !blocker && !error && !!account && (!!record || !!preview);
+  const ready = !blocker && !error && !!account && !!preview;
   async function sign() {
     if (!ready || sent.current || !account) return;
     sent.current = true;
     try {
-      if (record) await close(record, account);
+      if (record && preview) await close(record, preview);
       else if (preview) await open(asset, amount, preview);
       refresh();
     } catch (e) {
@@ -166,7 +165,7 @@ export function CarryReview({
           </dl>
           {state.stage === "idle" && (
             <p className="accountnote">
-              Your wallet receives this reviewed swap and hedge together. An expired
+              Your wallet signs both reviewed legs together. An expired
               quote requires a new review.
             </p>
           )}
@@ -176,7 +175,7 @@ export function CarryReview({
         {(state.stage === "failed" && state.signature
           ? "Check the transaction status on Solscan."
           : stages[state.stage]) ||
-          (!record && !preview && !error ? "Quoting the swap and hedge…" : "")}
+          (!preview && !error ? "Quoting the swap and hedge…" : "")}
       </div>
       {(state.error || error) && (
         <pre className="notice carry-error" role="alert">

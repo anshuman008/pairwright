@@ -6,7 +6,7 @@ Pairwright lets a trader build a long–short basket or buy a spot asset and sho
 
 ## Try the app
 
-1. Install Node.js 20.9 or newer. From the repo root, run the commands below.
+1. Install Node.js 22.13 or newer. From the repo root, run the commands below.
 2. Set `SOLANA_RPC_URL` in `web/.env.local` to a Solana mainnet RPC endpoint.
 3. Run `npm run dev -- --port 3100` from `web`, then open [Pairwright locally](http://localhost:3100).
 
@@ -22,7 +22,15 @@ The catalog, funding history, and indicative ticket work with a disconnected wal
 
 - **Trade** supports two to four perp legs. Choose markets and USD sizes, review lot-rounded quantities and per-leg limits, then simulate and sign. The minimum-size shortcut adds 2% headroom. Opening checks reserve 10% of free Phoenix collateral. The onchain program makes the final margin decision.
 - **Carry** buys JitoSOL and shorts SOL, or buys SPYx and shorts SPY. Jupiter supplies the swap instructions. The app combines them with a Phoenix order in a v0 transaction using address lookup tables. The spot purchase and short settle together. Lot rounding and differences between spot and perp prices leave residual exposure.
-- **Positions** tracks pairs created on this device. Carry positions appear on the Carry screen. A carry close combines a spot sale with a reduce-only buy on Phoenix. It caps each leg at the recorded and available amounts.
+- **Positions** tracks pairs created on this device. Carry positions appear on both Carry and Positions. A carry close combines a spot sale with a reduce-only buy on Phoenix. It caps each leg at the recorded and available amounts.
+
+## Carry monitoring and replay
+
+Open `/replay` without connecting a wallet. The 169 hourly observations span seven complete days. They pair Kraken JitoSOL/USD closes with Phoenix SOL marks and settlement amounts. The slider and margin-alert jump use modeled fills, fees and margin. The live quote button requests fresh Jupiter and Phoenix prices for the simulated quantities.
+
+On an open carry, the position card reads the opening fills, signed funding payments, available wallet balance, executable ask depth and spot sale quote. It shows residual dollar exposure and account-wide free margin (effective collateral less initial margin). It withholds full-position P&L when the tracked sizes or fill history cannot be reconciled. Review close prepares both legs for inspection before the wallet signs.
+
+Margin alerts require browser notification permission and HTTPS or localhost. Run the Next.js server continuously with writable persistent storage. It checks Phoenix snapshots every 15 seconds and sends a Web Push when free margin crosses below the chosen dollar threshold. Delivery re-arms after recovery. The server keeps subscriptions and generated VAPID keys in `web/.pairwright` or `PAIRWRIGHT_DATA_DIR`. Set `VAPID_SUBJECT` to your contact URI in production. An optional Yellowstone endpoint and token enable confirmed trader-account updates between snapshots. The app never needs a private trading key for alerts.
 
 ## Reading carry estimates
 

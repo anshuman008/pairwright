@@ -37,6 +37,7 @@ export function Header() {
           {[
             ["/", "Trade"],
             ["/carry", "Carry"],
+            ["/replay", "Replay"],
             ["/positions", "Positions"],
           ].map(([href, title]) => (
             <Link

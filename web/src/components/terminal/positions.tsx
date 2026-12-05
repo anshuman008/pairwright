@@ -1,4 +1,6 @@
 "use client";
+import { useCarryPositions } from "@/hooks/use-carry";
+import { CarryPositions } from "./carry-positions";
 import Link from "next/link";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useMarkets, usePairs } from "@/hooks/use-phoenix";
@@ -32,6 +34,8 @@ export function Positions() {
   const { review, locked, pendingSymbols } = useReview();
   const { setVisible } = useWalletModal();
   const grouped = new Set(pairs.flatMap((p) => p.legs.map((l) => l.symbol)));
+  const carries = useCarryPositions(authority);
+  for (const carry of carries) if (carry.status === "open") grouped.add(carry.shortSymbol);
   const other =
     account?.positions.filter((p) => p.units !== 0 && !grouped.has(p.symbol)) ??
     [];
@@ -230,6 +234,7 @@ export function Positions() {
           })
         )}
       </section>
+      <CarryPositions key={authority ?? "disconnected"} />
       <section className="position-section">
         <h2 className="sectiontitle">Other Phoenix positions</h2>
         <div className="panel other">

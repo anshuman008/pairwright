@@ -1,3 +1,4 @@
+import { freeMargin } from "../carry-risk";
 import { getJson, phoenix } from "./client";
 
 export interface Position {
@@ -18,6 +19,7 @@ export interface AccountState {
   collateralUsd: number;
   effectiveCollateralUsd: number;
   withdrawableUsd: number;
+  freeMarginUsd: number | null;
   positions: Position[];
 }
 
@@ -40,6 +42,7 @@ export async function loadAccount(authority: string): Promise<AccountState> {
       collateral: string;
       positions?: RawPosition[];
       margin?: {
+        initialMargin?: { ui: string };
         effectiveCollateral?: { ui: string };
         withdrawableQuoteCollateral?: { ui: string };
       };
@@ -63,6 +66,7 @@ export async function loadAccount(authority: string): Promise<AccountState> {
     canTrade: s.capabilities.capabilities.placeMarketOrder.immediate,
     collateralUsd: Number(cross?.collateral ?? 0) / 1e6,
     effectiveCollateralUsd: Number(cross?.margin?.effectiveCollateral?.ui ?? 0),
+    freeMarginUsd: freeMargin(cross?.margin),
     withdrawableUsd: Number(cross?.margin?.withdrawableQuoteCollateral?.ui ?? 0),
     positions,
   };

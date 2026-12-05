@@ -41,6 +41,24 @@ const toIx = (ix: JupIx) =>
     data: Buffer.from(ix.data, "base64"),
   });
 
+export async function quoteSwap(args: { inputMint: string; outputMint: string; amount: bigint; slippageBps: number; maxAccounts: number }): Promise<JupQuote> {
+  const q = new URLSearchParams({
+    inputMint: args.inputMint,
+    outputMint: args.outputMint,
+    amount: args.amount.toString(),
+    slippageBps: String(args.slippageBps),
+    maxAccounts: String(Math.abs(args.maxAccounts)),
+    ...(args.maxAccounts < 0 ? { onlyDirectRoutes: "true" } : {}),
+  });
+  const quote = (await fetch(`${JUP}/quote?${q}`, {cache: "no-store", signal: AbortSignal.timeout(10000)}).then((r) => r.json())) as JupQuote & { error?: string };
+  if (!quote.routePlan) throw new Error(`No Jupiter route: ${quote.error ?? "unknown"}`);
+  if (quote.inputMint !== args.inputMint || quote.outputMint !== args.outputMint ||
+      BigInt(quote.inAmount) !== args.amount || BigInt(quote.outAmount) <= BigInt(0)) {
+    throw new Error("Jupiter returned an incomplete quote.");
+  }
+  return quote;
+}
+
 /**
  * Quote and build an ExactIn swap. `maxAccounts` caps route complexity so the
  * swap leaves room for other instructions; a negative value also forces a
@@ -50,16 +68,7 @@ export async function planSwap(
   connection: Connection,
   args: { inputMint: string; outputMint: string; amount: bigint; user: string; slippageBps: number; maxAccounts: number },
 ): Promise<SwapPlan> {
-  const q = new URLSearchParams({
-    inputMint: args.inputMint,
-    outputMint: args.outputMint,
-    amount: args.amount.toString(),
-    slippageBps: String(args.slippageBps),
-    maxAccounts: String(Math.abs(args.maxAccounts)),
-    ...(args.maxAccounts < 0 ? { onlyDirectRoutes: "true" } : {}),
-  });
-  const quote = (await fetch(`${JUP}/quote?${q}`).then((r) => r.json())) as JupQuote & { error?: string };
-  if (!quote.routePlan) throw new Error(`No Jupiter route: ${quote.error ?? "unknown"}`);
+  const quote = await quoteSwap(args);
   const res = await fetch(`${JUP}/swap-instructions`, {
     method: "POST",
     headers: { "content-type": "application/json" },
