@@ -3,6 +3,7 @@ import { useState } from "react";
 import { CARRY_ASSETS, useCarryYield, useJitoApy, type CarryAsset } from "@/hooks/use-carry";
 import { useMarkets } from "@/hooks/use-phoenix";
 import { CarryHistory, percent } from "./carry-history";
+import { CarryPositions } from "./carry-positions";
 import { CarryTicket } from "./carry-ticket";
 import { usd, usePhoenixAccount, useQuotes } from "./shared";
 
@@ -43,5 +44,6 @@ export function Carry() {
       <CarryTicket key={authority ?? "disconnected"} asset={asset} amount={amount} setAmount={setAmount} market={bySymbol[asset.perp]} />
       <div className="carry-history"><CarryHistory symbol={asset.perp} /></div>
     </div>
+    <CarryPositions key={authority ?? "disconnected"} />
   </main>;
 }

@@ -21,3 +21,6 @@
   .carry-picker { padding: 12px; gap: 6px; }
   .carry-choice { flex-wrap: wrap; }
 }
+.carry-empty { padding: 20px; margin-top: 12px; }
+.carry-empty p { margin-top: 4px; }
+.carry-page .positionmetrics dd { text-align: left; }
