@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useAccount, useMarks } from "@/hooks/use-phoenix";
+import { useAccount, useMarketStats } from "@/hooks/use-phoenix";
 import type { MarketInfo } from "@/lib/phoenix/markets";
 import type { Side } from "@/lib/phoenix/pair";
 import { DEFAULT_SLIPPAGE } from "@/lib/phoenix/pair";
@@ -68,27 +68,32 @@ export function usePhoenixAccount() {
   return useContext(AccountContext)!;
 }
 export function useQuotes(symbols: string[]) {
-  const marks = useMarks(symbols);
-  const key = [...new Set(symbols)].sort().join(",");
-  const last = useRef({ marks, key, at: 0 });
-  const [arrival, setArrival] = useState({ key: "", asOf: 0, fresh: false });
+  const stats = useMarketStats();
+  const requested = [...new Set(symbols.filter(Boolean))];
+  const marks = Object.fromEntries(
+    requested.flatMap((symbol) => {
+      const mark = stats[symbol]?.mark;
+      return Number.isFinite(mark) && mark > 0 ? [[symbol, mark]] : [];
+    }),
+  );
+  const asOf =
+    requested.length > 0
+      ? Math.min(
+          ...requested.map((symbol) =>
+            marks[symbol] ? stats[symbol].timestampMs || 0 : 0,
+          ),
+        )
+      : 0;
+  const [arrival, setArrival] = useState({ asOf: 0, fresh: false });
   useEffect(() => {
-    const changed = last.current.marks !== marks && last.current.key === key;
-    last.current = {
-      marks,
-      key,
-      at: changed ? Date.now() : last.current.key === key ? last.current.at : 0,
-    };
     const check = () => {
-      const asOf = last.current.at;
+      const age = Date.now() - asOf;
       const fresh =
-        Date.now() - asOf < 15000 && document.visibilityState === "visible";
+        age >= -5000 && age < 15000 && document.visibilityState === "visible";
       setArrival((previous) =>
-        previous.key === key &&
-        previous.asOf === asOf &&
-        previous.fresh === fresh
+        previous.asOf === asOf && previous.fresh === fresh
           ? previous
-          : { key, asOf, fresh },
+          : { asOf, fresh },
       );
     };
     const tick = setInterval(check, 1000);
@@ -99,12 +104,8 @@ export function useQuotes(symbols: string[]) {
       clearTimeout(initial);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [marks, key]);
-  return {
-    marks,
-    fresh: arrival.key === key && arrival.fresh,
-    asOf: arrival.asOf,
-  };
+  }, [asOf]);
+  return { marks, fresh: arrival.asOf === asOf && arrival.fresh, asOf };
 }
 export function Dialog({
   title,
