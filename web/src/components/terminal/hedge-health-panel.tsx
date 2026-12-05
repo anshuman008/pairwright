@@ -1,0 +1,62 @@
+"use client";
+import { useState } from "react";
+import { useHedgeHealth } from "@/hooks/use-hedge-health";
+import type { CarryAsset, CarryRecord } from "@/hooks/use-carry";
+import { LIQ_DANGER, LIQ_SAFE } from "@/lib/phoenix/hedge-health";
+import { percent } from "./carry-history";
+import { HedgeAdjustReview } from "./hedge-adjust-review";
+import { Row, usd, usePhoenixAccount, useQuotes } from "./shared";
+import { Icon } from "./icon";
+
+const labels = { ok: "OK", watch: "Watch", act: "Act" };
+
+function DistanceGauge({ distance }: { distance: number }) {
+  const end = LIQ_SAFE + LIQ_DANGER;
+  return <div className="hedge-gauge" aria-hidden="true">
+    <div className="hedge-track">
+      <i style={{ left: percent(Math.max(0, Math.min(1, distance / end))) }} />
+    </div>
+    <div className="hedge-scale"><span>Mark</span><span>{percent(LIQ_DANGER)}</span><span>{percent(LIQ_SAFE)}</span><span>{percent(end)}+</span></div>
+  </div>;
+}
+
+export function HedgeHealthPanel({ record, asset, issue }: {
+  record: CarryRecord; asset: CarryAsset; issue: string;
+}) {
+  const user = usePhoenixAccount();
+  const { health, spot, error, refresh } = useHedgeHealth(record, asset, user.account);
+  const { fresh } = useQuotes([asset.perp]);
+  const [reviewUnits, setReviewUnits] = useState<number | null>(null);
+  const unavailable = error || user.error || (!fresh && health ? "Waiting for a fresh Phoenix mark." : "");
+  const blocker = issue || unavailable || (record.pending ? "A position update is awaiting confirmation." : "");
+  const approx = health?.maintenanceRatioSource === "assumed" ? "approx. " : "";
+  return <section className="hedge-health" aria-label="Hedge Health">
+    <div className="between">
+      <h3>Hedge Health</h3>
+      {health && !unavailable && <span className={'hedge-chip ' + health.level}>{labels[health.level]}</span>}
+    </div>
+    {unavailable || !health ? <p className="accountnote" role="status">{unavailable || issue || "Reading wallet spot and Phoenix margin…"}</p> : <>
+      {health.reasons.length > 0 && <ul className="hedge-reasons">{health.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
+      <dl className="details">
+        <Row label="Hedge ratio">{spot?.units ? percent(health.hedgeRatio) : "—"}</Row>
+        <Row label="Drift · short minus spot">{usd(health.driftUsd, true)} · {spot?.units ? percent(health.drift) : "—"}</Row>
+        <Row label="Wallet spot basis">{spot?.basis}</Row>
+        <Row label="Short funding / day"><span className={(health.fundingUsdPerDay ?? 0) < 0 ? "short" : ""}>{usd(health.fundingUsdPerDay, true)}</span></Row>
+        <Row label="Maintenance ratio">{approx}{percent(health.maintenanceRatio)}</Row>
+        <Row label="Liquidation price">{health.liquidationPrice != null && approx}{usd(health.liquidationPrice)}</Row>
+        <Row label="Distance from mark">{health.liquidationDistance != null && approx}{percent(health.liquidationDistance)}</Row>
+      </dl>
+      {health.liquidationDistance != null && <DistanceGauge distance={health.liquidationDistance} />}
+      <p className="accountnote">Spot gains stay in your wallet. Phoenix only sees the short, so a price rise can still trigger liquidation.</p>
+      <dl className="details">
+        <Row label="Top-up for 30% buffer">{usd(health.topUpUsd, true)}
+          {health.topUpUsd > 0 && <a className="all hedge-topup" href="https://phoenix.trade" target="_blank" rel="noreferrer">Add collateral on Phoenix <Icon name="external" /></a>}
+        </Row>
+      </dl>
+      {health.adjustUnits !== 0 && <button className="accent-action" disabled={!!blocker} onClick={() => setReviewUnits(health.adjustUnits)}>Re-hedge</button>}
+    </>}
+    {reviewUnits != null && <HedgeAdjustReview asset={asset} record={record} units={reviewUnits}
+      issue={blocker || (reviewUnits !== health?.adjustUnits ? "Hedge size changed. Reopen Re-hedge to review the new size." : "")}
+      onConfirmed={() => { user.refresh(); refresh(); }} onDismiss={() => setReviewUnits(null)} />}
+  </section>;
+}

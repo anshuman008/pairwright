@@ -71,3 +71,8 @@ export function settleHeldHedge(authority: string, signature: string, confirmed:
 export function trackHedgeClose(authority: string, id: string, pending: NonNullable<CarryRecord["pending"]>) {
   write(authority, listCarry(authority).map((r) => r.id === id ? { ...r, pending } : r));
 }
+
+/** Record a re-sized hedge so later closes buy back the right amount. */
+export function setCarryShortUnits(authority: string, id: string, shortUnits: number) {
+  write(authority, listCarry(authority).map((r) => (r.id === id ? { ...r, shortUnits } : r)));
+}

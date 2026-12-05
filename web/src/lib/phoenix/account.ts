@@ -20,6 +20,8 @@ export interface AccountState {
   effectiveCollateralUsd: number;
   withdrawableUsd: number;
   freeMarginUsd: number | null;
+  /** Equity at which Phoenix liquidates the cross account (sum over positions). */
+  maintenanceMarginUsd: number;
   positions: Position[];
 }
 
@@ -43,6 +45,7 @@ export async function loadAccount(authority: string): Promise<AccountState> {
       positions?: RawPosition[];
       margin?: {
         initialMargin?: { ui: string };
+        maintenanceMargin?: { ui: string };
         effectiveCollateral?: { ui: string };
         withdrawableQuoteCollateral?: { ui: string };
       };
@@ -68,6 +71,7 @@ export async function loadAccount(authority: string): Promise<AccountState> {
     effectiveCollateralUsd: Number(cross?.margin?.effectiveCollateral?.ui ?? 0),
     freeMarginUsd: freeMargin(cross?.margin),
     withdrawableUsd: Number(cross?.margin?.withdrawableQuoteCollateral?.ui ?? 0),
+    maintenanceMarginUsd: Number(cross?.margin?.maintenanceMargin?.ui ?? 0),
     positions,
   };
 }
