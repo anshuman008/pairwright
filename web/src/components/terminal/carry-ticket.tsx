@@ -1,7 +1,7 @@
 "use client";
 import { Icon } from "./icon";
 import { TicketEstimate } from "./ticket-estimate";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
@@ -115,11 +115,13 @@ export function CarryTicket({
   amount,
   setAmount,
   market,
+  modeControl,
 }: {
   asset: CarryAsset;
   amount: string;
   setAmount: (s: string) => void;
   market?: MarketInfo;
+  modeControl?: ReactNode;
 }) {
   const user = usePhoenixAccount();
   const { account, authority } = user;
@@ -169,6 +171,7 @@ export function CarryTicket({
   return (
     <section className="panel ticket carry-ticket">
       <div className="ticket-heading"><h2 className="sectiontitle">Open carry</h2></div>
+      {modeControl}
       <div className="carry-size-field">
         <label htmlFor="carry-size" className="k">
           Spot purchase amount

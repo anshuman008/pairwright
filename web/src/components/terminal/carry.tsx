@@ -12,6 +12,7 @@ import {
 import { useMarkets } from "@/hooks/use-phoenix";
 import { CarryHistory, percent } from "./carry-history";
 import { CarryPositions } from "./carry-positions";
+import { HeldHedgeTicket } from "./held-hedge";
 import { CarryTicket } from "./carry-ticket";
 import { usd, usePhoenixAccount, useQuotes } from "./shared";
 
@@ -51,6 +52,7 @@ function AssetChoice({
 
 export function Carry() {
   const [asset, setAsset] = useState(CARRY_ASSETS[0]);
+  const [hedgeExisting, setHedgeExisting] = useState(false);
   const [amount, setAmount] = useState("500");
   const { bySymbol } = useMarkets();
   const { authority } = usePhoenixAccount();
@@ -59,6 +61,17 @@ export function Carry() {
   const { fresh } = useQuotes([asset.perp]);
   const total =
     fresh && (!asset.holdYield || staking != null) ? rates.totalApr : null;
+  const heldHedge = asset.id === "jitosol" && hedgeExisting;
+  const modeControl = asset.id === "jitosol" && (
+    <div className="carry-mode" role="group" aria-label="Carry strategy">
+      <button aria-pressed={!heldHedge} onClick={() => setHedgeExisting(false)}>
+        Buy &amp; hedge
+      </button>
+      <button aria-pressed={heldHedge} onClick={() => setHedgeExisting(true)}>
+        Hedge existing JitoSOL
+      </button>
+    </div>
+  );
   const daily =
     total != null && Number(amount) > 0 ? rates.dailyUsd(Number(amount)) : null;
   return (
@@ -108,15 +121,21 @@ export function Carry() {
               </dd>
             </div>
             <div>
-              <dt>Estimated per day</dt>
-              <dd>{usd(daily, true)}</dd>
+              <dt>{heldHedge ? "Short funding APR" : "Estimated per day"}</dt>
+              <dd>
+                {heldHedge
+                  ? percent(fresh ? rates.fundingApr : null)
+                  : usd(daily, true)}
+              </dd>
             </div>
           </dl>
           <dl className="carry-sources">
-            <div>
-              <dt>Short funding APR</dt>
-              <dd>{percent(fresh ? rates.fundingApr : null)}</dd>
-            </div>
+            {!heldHedge && (
+              <div>
+                <dt>Short funding APR</dt>
+                <dd>{percent(fresh ? rates.fundingApr : null)}</dd>
+              </div>
+            )}
             {asset.holdYield && (
               <div>
                 <dt>Jito staking APY</dt>
@@ -125,17 +144,27 @@ export function Carry() {
             )}
           </dl>
           <p className="carry-note">
-            Based on the spot purchase amount, before trading costs. Funding
-            updates hourly and can turn negative.
+            {heldHedge
+              ? "The total includes JitoSOL staking. The hedge ticket shows the additional funding and fees for the short."
+              : "Based on the spot purchase amount, before trading costs. Funding updates hourly and can turn negative."}
           </p>
         </section>
-        <CarryTicket
-          key={authority ?? "disconnected"}
-          asset={asset}
-          amount={amount}
-          setAmount={setAmount}
-          market={bySymbol[asset.perp]}
-        />
+        {heldHedge ? (
+          <HeldHedgeTicket
+            key={authority ?? "disconnected"}
+            market={bySymbol.SOL}
+            modeControl={modeControl}
+          />
+        ) : (
+          <CarryTicket
+            key={authority ?? "disconnected"}
+            asset={asset}
+            amount={amount}
+            setAmount={setAmount}
+            market={bySymbol[asset.perp]}
+            modeControl={modeControl}
+          />
+        )}
         <div className="carry-history">
           <CarryHistory symbol={asset.perp} />
         </div>

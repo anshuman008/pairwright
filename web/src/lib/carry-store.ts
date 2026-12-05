@@ -7,7 +7,7 @@ export interface CarryRecord {
   openSig: string;
   /** USD notional targeted at open. */
   usd: number;
-  /** Spot received, raw token units (string to keep bigint precision). */
+  /** Spot purchased or existing spot covered, in raw token units. */
   spotAmount: string;
   /** True when spotAmount was read from the confirmed transaction, false when taken from the quote. */
   spotConfirmed: boolean;
@@ -15,7 +15,9 @@ export interface CarryRecord {
   /** Short size, positive base units. */
   shortUnits: number;
   entryPerpMark: number;
-  status: "open" | "closed";
+  mode?: "existing";
+  status: "pending" | "open" | "closed";
+  pending?: { signature: string; lastValidBlockHeight: number };
   closeSig?: string;
   closedAt?: number;
 }
@@ -49,3 +51,23 @@ export function markCarryClosed(authority: string, id: string, closeSig: string)
 }
 
 export const carryStorageKey = key;
+
+export function settleHeldHedge(authority: string, signature: string, confirmed: boolean) {
+  const records = listCarry(authority);
+  const record = records.find((r) => r.pending?.signature === signature);
+  if (!record) return;
+  if (record.status === "pending" && !confirmed) {
+    write(authority, records.filter((r) => r.id !== record.id));
+    return;
+  }
+  write(authority, records.map((r) => r.id !== record.id ? r : {
+    ...r,
+    pending: undefined,
+    status: confirmed && r.status === "open" ? "closed" : "open",
+    ...(confirmed && r.status === "open" ? { closeSig: signature, closedAt: Date.now() } : {}),
+  }));
+}
+
+export function trackHedgeClose(authority: string, id: string, pending: NonNullable<CarryRecord["pending"]>) {
+  write(authority, listCarry(authority).map((r) => r.id === id ? { ...r, pending } : r));
+}
