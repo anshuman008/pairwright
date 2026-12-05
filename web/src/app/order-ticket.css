@@ -179,3 +179,205 @@
     grid-row: 1 / 3;
   }
 }
+
+.ideas-dialog {
+  width: min(756px, calc(100vw - 48px));
+  margin: auto;
+  max-height: 88dvh;
+  border: 1px solid #ffffff22;
+  border-radius: 17px;
+  background: #101113;
+  box-shadow:
+    0 24px 84px #000a,
+    var(--edge-light);
+}
+.ideas-dialog::backdrop {
+  background: #07080bb8;
+  backdrop-filter: blur(5px);
+}
+.ideas-dialog .dialoghead {
+  padding: 14px 20px;
+  background: var(--raised-surface);
+  border-color: #ffffff0d;
+}
+.ideas-dialog .dialoghead h2 {
+  font-size: 19px;
+  letter-spacing: -0.035em;
+}
+.ideas-dialog .dialoghead .iconbtn {
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+.ideas-dialog .iconbtn:hover {
+  background: #ffffff09;
+  color: var(--text);
+}
+.ideas-dialog .dialogbody {
+  padding: 0;
+}
+.idea-browser {
+  display: grid;
+  grid-template-columns: minmax(205px, 0.83fr) minmax(0, 1.45fr);
+}
+.idea-choices {
+  height: min(416px, 65dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #45414c transparent;
+  padding: 8px;
+  background: #0e0f11;
+  border-right: 1px solid #ffffff0e;
+}
+.idea-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  margin-block: 2px;
+  color: #d3d1d8;
+  text-align: left;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 9px;
+}
+.idea-choice small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.idea-choice .terminal-icon {
+  width: 14px;
+  color: #85808d;
+}
+.idea-choice:hover {
+  background: #ffffff06;
+}
+.idea-choice[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--brand-edge);
+  background: var(--brand-wash);
+  box-shadow: var(--edge-light);
+}
+.idea-choice[aria-pressed="true"] .terminal-icon {
+  color: var(--brand-accent);
+}
+.idea-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background:
+    radial-gradient(ellipse at top right, #a483d90c, transparent 65%),
+    var(--report-surface);
+}
+.idea-preview-body {
+  padding: clamp(18px, 2.3vw, 32px);
+  flex: 1;
+}
+.idea-preview h3 {
+  font: 470 clamp(23px, 2.1vw, 31px)/1.12 var(--figure-font);
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+.idea-preview-body > p {
+  color: #b6b3be;
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 10px 0 23px;
+}
+.idea-legs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.idea-leg {
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  border: 1px solid #ffffff10;
+  border-radius: 11px;
+  background: var(--raised-surface);
+  box-shadow: var(--edge-light);
+}
+.idea-leg .tag {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.idea-asset {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.idea-asset .coin {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.idea-asset strong {
+  font: 500 15px/1.2 var(--figure-font);
+  letter-spacing: -0.025em;
+}
+.idea-preview-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px clamp(18px, 2.3vw, 32px);
+  border-top: 1px solid #ffffff0c;
+}
+.idea-preview-foot .silver {
+  font: 550 13px/1.4 var(--figure-font);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 36px;
+  padding-inline: 15px;
+}
+.idea-back {
+  display: none;
+}
+@media (max-width: 640px) {
+  .ideas-dialog {
+    width: 100%;
+    margin: auto 0 0;
+    border-radius: 17px 17px 0 0;
+  }
+  .idea-browser {
+    display: block;
+  }
+  .idea-choices {
+    height: min(470px, 64dvh);
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    border: 0;
+  }
+  .idea-choice {
+    min-height: 50px;
+  }
+  .idea-browser[data-detail="false"] .idea-preview,
+  .idea-browser[data-detail="true"] .idea-choices {
+    display: none;
+  }
+  .idea-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    align-self: flex-start;
+    color: var(--muted);
+    padding: 13px 16px 0;
+  }
+  .idea-preview-foot {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .idea-preview-foot .silver {
+    width: 100%;
+  }
+}
