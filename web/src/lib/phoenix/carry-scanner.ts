@@ -1,8 +1,8 @@
 // Carry Scanner: every Phoenix perp with a price-verified Solana spot token,
 // ranked by current funding, then costed at the user's size with real Jupiter
 // quotes so thin markets fall out on net yield, not headline funding.
-import { quoteSwap, USDC_MINT } from "../jupiter";
-import type { CarryAsset } from "./carry";
+import { quoteSwap, SOL_MINT, USDC_MINT } from "../jupiter";
+import { CARRY_ASSETS, type CarryAsset } from "./carry";
 import type { MarketStats } from "./markets";
 import spotMap from "./spot-map.json";
 
@@ -34,6 +34,19 @@ export function carryAssetFor(m: SpotMarket): CarryAsset {
   };
 }
 
+// Jupiter unwraps native SOL, while carry records track SPL token balances.
+export const SCANNER_MARKETS = SPOT_MARKETS.filter(
+  market => market.perp !== "SOL" && market.spotMint !== SOL_MINT,
+);
+
+const assetsById = new Map(
+  [...CARRY_ASSETS, ...SCANNER_MARKETS.map(carryAssetFor)].map(asset => [asset.id, asset]),
+);
+
+export function resolveCarryAsset(id: string) {
+  return assetsById.get(id);
+}
+
 export interface ScanRow {
   market: SpotMarket;
   /** Current funding on the short, annualized fraction (> 0 = short earns). */
@@ -49,7 +62,7 @@ export function rankCarry(
 ): ScanRow[] {
   const minLiq = opts.minLiquidityUsd ?? 50_000;
   const minApr = opts.minFundingApr ?? 0;
-  return SPOT_MARKETS.flatMap((market) => {
+  return SCANNER_MARKETS.flatMap((market) => {
     const st = stats[market.perp];
     if (!st || market.listedLiquidityUsd < minLiq) return [];
     const fundingApr = st.fundingDailyRate * 365;

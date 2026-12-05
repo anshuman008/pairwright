@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { addCarry, CARRY_EVENT, carryStorageKey, listCarry, markCarryClosed, type CarryRecord } from "@/lib/carry-store";
 import { loadFundingHistory } from "@/lib/phoenix/funding-history";
 import { loadAccount } from "@/lib/phoenix/account";
+import { resolveCarryAsset } from "@/lib/phoenix/carry-scanner";
 import { CARRY_ASSETS, carryApr, planCarryClose, planCarryOpen, type CarryAsset, type CarryPlan } from "@/lib/phoenix/carry";
 import { getMarks, loadMarkets, type MarketInfo } from "@/lib/phoenix/markets";
 import { confirm, DEFAULT_SLIPPAGE, simulate } from "@/lib/phoenix/pair";
@@ -255,7 +256,7 @@ export function useCarryTrade() {
   const quoteClose = useCallback(async (record: CarryRecord, slippage = DEFAULT_SLIPPAGE) => {
     if (!publicKey) throw new Error("Connect a wallet first");
     const authority = publicKey.toBase58();
-    const asset = CARRY_ASSETS.find(a => a.id === record.assetId);
+    const asset = resolveCarryAsset(record.assetId);
     if (!asset) throw new Error("Unknown carry asset.");
     const [markets, marks, held, account] = await Promise.all([
       marketsBySymbol(),
