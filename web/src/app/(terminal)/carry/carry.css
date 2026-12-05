@@ -1,3 +1,14 @@
+.pw-shell:has(.carry-page) {
+  --brand-accent: #9bcbe5;
+  --brand-tint: color-mix(in srgb, var(--brand-accent) 10%, var(--panel));
+  --brand-edge: color-mix(in srgb, var(--brand-accent) 25%, transparent);
+  --brand-selection: var(--brand-tint);
+  --brand-wash: var(--panel);
+}
+.pw-shell .carry-page .accent-action:is(a, :enabled):hover {
+  background: color-mix(in srgb, var(--brand-accent) 18%, var(--panel));
+}
+
 .carry-page {
   --carry-pad: clamp(16px, 1.6vw, 24px);
   padding-bottom: 32px;
