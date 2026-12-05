@@ -6,6 +6,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import Image from "next/image";
@@ -69,6 +70,15 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 export function usePhoenixAccount() {
   return useContext(AccountContext)!;
 }
+// Time and tab visibility can invalidate an otherwise unchanged quote.
+function subscribeQuoteClock(notify: () => void) {
+  const timer = window.setInterval(notify, 1000);
+  document.addEventListener("visibilitychange", notify);
+  return () => {
+    window.clearInterval(timer);
+    document.removeEventListener("visibilitychange", notify);
+  };
+}
 export function useQuotes(symbols: string[]) {
   const stats = useMarketStats();
   const requested = [...new Set(symbols.filter(Boolean))];
@@ -86,28 +96,15 @@ export function useQuotes(symbols: string[]) {
           ),
         )
       : 0;
-  const [arrival, setArrival] = useState({ asOf: 0, fresh: false });
-  useEffect(() => {
-    const check = () => {
+  const fresh = useSyncExternalStore(
+    subscribeQuoteClock,
+    () => {
       const age = Date.now() - asOf;
-      const fresh =
-        age >= -5000 && age < 15000 && document.visibilityState === "visible";
-      setArrival((previous) =>
-        previous.asOf === asOf && previous.fresh === fresh
-          ? previous
-          : { asOf, fresh },
-      );
-    };
-    const tick = setInterval(check, 1000);
-    const initial = setTimeout(check, 0);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      clearInterval(tick);
-      clearTimeout(initial);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [asOf]);
-  return { marks, fresh: arrival.asOf === asOf && arrival.fresh, asOf };
+      return asOf > 0 && age >= -5000 && age < 15000 && document.visibilityState === "visible";
+    },
+    () => false,
+  );
+  return { marks, fresh, asOf };
 }
 export function Dialog({
   title,
