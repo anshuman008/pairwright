@@ -197,8 +197,18 @@ export function explainFailure(logs: string[]): string {
   const text = logs.join("\n");
   if (text.includes("OrderIocMinimumNotMet"))
     return "Not enough liquidity inside the price limit. Nothing was executed: all legs were reverted together.";
-  if (/insufficient|margin|collateral/i.test(text))
-    return "Not enough free collateral on Phoenix for this size.";
+  if (text.includes("MarginInsufficient")) {
+    // Phoenix logs post-trade margin as micro-USD, e.g. post_initial_margin=59471506.
+    const micro = (name: string) => {
+      const m = text.match(new RegExp(`${name}=(\\d+)`, "g"))?.at(-1)?.split("=")[1];
+      return m ? Number(m) / 1e6 : null;
+    };
+    const need = micro("post_initial_margin");
+    const have = micro("post_effective_collateral");
+    return need !== null && have !== null
+      ? `Not enough collateral on Phoenix: this trade needs $${need.toFixed(2)} of margin and the account has $${have.toFixed(2)}. Nothing was executed.`
+      : "Not enough collateral on Phoenix for this size. Nothing was executed.";
+  }
   if (/ReduceOnly|reduce only/i.test(text)) return "Reduce-only order would increase the position.";
   const programErr = logs.findLast((l) => l.includes("Program log:"));
   return programErr?.replace("Program log: ", "") ?? "Transaction simulation failed.";
