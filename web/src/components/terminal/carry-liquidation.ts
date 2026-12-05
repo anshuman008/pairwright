@@ -8,13 +8,15 @@ export function openingLiquidation(
   units: number,
   marks: Record<string, number>,
 ) {
-  if (!market || !account || !(units > 0) || !Number.isFinite(units)) return null;
+  if (!market || !account || !(units > 0) || !Number.isFinite(units))
+    return null;
   const mark = marks[market.symbol];
   if (!(mark > 0)) return null;
 
   const notional = units * mark;
   const existingNotional = account.positions.reduce(
-    (sum, p) => sum + Math.abs(p.units) * (marks[p.symbol] ?? p.entryPrice), 0,
+    (sum, p) => sum + Math.abs(p.units) * (marks[p.symbol] ?? p.entryPrice),
+    0,
   );
   const observed = existingNotional > 0 && account.maintenanceMarginUsd > 0;
   // assessHedge expects a post-open account. Reserve the other positions'
@@ -25,8 +27,13 @@ export function openingLiquidation(
     shortUnits: units,
     mark,
     market,
-    effectiveCollateralUsd: account.effectiveCollateralUsd - notional * market.takerFee - (observed ? 0 : maintenance),
-    maintenanceMarginUsd: observed ? maintenance * (1 + notional / existingNotional) : 0,
+    effectiveCollateralUsd:
+      account.effectiveCollateralUsd -
+      notional * market.takerFee -
+      (observed ? 0 : maintenance),
+    maintenanceMarginUsd: observed
+      ? maintenance * (1 + notional / existingNotional)
+      : 0,
     accountNotionalUsd: existingNotional + notional,
     fundingDailyRate: null,
   });
@@ -37,11 +44,15 @@ export function openingLiquidation(
   const multiple = 1 + distance;
   const blocked = multiple < 1 + LIQ_DANGER;
   return {
-    label: (health.maintenanceRatioSource === "assumed" ? "approx. " : "") +
-      (distance * 100).toLocaleString("en-US", { maximumFractionDigits: 2 }) + "%",
+    label:
+      (health.maintenanceRatioSource === "assumed" ? "approx. " : "") +
+      (distance * 100).toLocaleString("en-US", { maximumFractionDigits: 2 }) +
+      "%",
     blocked,
     message: blocked
       ? "Liquidation distance is below 15%. Reduce the short size or add Phoenix collateral before opening."
-      : multiple < 1 + LIQ_SAFE ? "Liquidation distance is below the 30% buffer." : "",
+      : multiple < 1 + LIQ_SAFE
+        ? "Liquidation distance is below the 30% buffer."
+        : "",
   };
 }
