@@ -1,4 +1,6 @@
 "use client";
+import { openingLiquidation } from "./carry-liquidation";
+import type { MarketInfo } from "@/lib/phoenix/markets";
 import { Icon } from "./icon";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -39,14 +41,16 @@ export function CarryReview({
   amount,
   record,
   issue,
-  maxLeverage,
+  market,
+  marks,
   onDismiss,
 }: {
   asset: CarryAsset;
   amount: number;
   record?: CarryRecord;
   issue: string;
-  maxLeverage?: number;
+  market?: MarketInfo;
+  marks?: Record<string, number>;
   onDismiss: () => void;
 }) {
   const { account, refresh } = usePhoenixAccount();
@@ -71,7 +75,7 @@ export function CarryReview({
   const busy = ["quoting", "simulating", "signing", "confirming"].includes(
     state.stage,
   );
-  const margin = plan && maxLeverage ? plan.short.notional / maxLeverage : null;
+  const margin = plan && market ? plan.short.notional / market.maxLeverage : null;
   const livePosition = account?.positions.find(
     (position) => position.symbol === asset.perp,
   );
@@ -79,8 +83,11 @@ export function CarryReview({
     record && livePosition
       ? Math.min(record.shortUnits, Math.max(0, -livePosition.units))
       : 0;
+  const risk = !record && plan && marks ? openingLiquidation(account, market, plan.short.units, marks) : null;
   const blocker =
     issue ||
+    (!record && plan && !risk ? "Waiting for the liquidation estimate." : "") ||
+    (risk?.blocked ? risk.message : "") ||
     (record && account && !closeUnits
       ? "There is no remaining Phoenix short to close with this spot position."
       : "") ||
@@ -162,8 +169,10 @@ export function CarryReview({
             </Row>
             <Row label="Phoenix taker fee">{usd(plan.short.feeUsd, true)}</Row>
             {!record && <Row label="Estimated margin">{usd(margin)}</Row>}
+            {risk && <Row label="Liquidation distance">{risk.label}</Row>}
             <Row label="Slippage limit">{slippage}</Row>
           </dl>
+          {state.stage === "idle" && risk?.message && risk.message !== blocker && <p className="notice">{risk.message}</p>}
           {state.stage === "idle" && (
             <p className="accountnote">
               Your wallet signs both reviewed legs together. An expired

@@ -1,4 +1,5 @@
 "use client";
+import { openingLiquidation } from "./carry-liquidation";
 import { Icon } from "./icon";
 import { TicketEstimate } from "./ticket-estimate";
 import { useEffect, useState, type ReactNode } from "react";
@@ -126,7 +127,7 @@ export function CarryTicket({
   const user = usePhoenixAccount();
   const { account, authority } = user;
   const { setVisible } = useWalletModal();
-  const { marks, fresh } = useQuotes([asset.perp]);
+  const { marks, fresh } = useQuotes([asset.perp, ...(account?.positions.map(p => p.symbol) ?? [])]);
   const { balance, error } = useWalletUsdc(authority);
   const [review, setReview] = useState(false);
   const size = Number(amount) > 0 ? Number(amount) : NaN;
@@ -142,6 +143,7 @@ export function CarryTicket({
   const notional = units * marks[asset.perp];
   const fee = market ? notional * market.takerFee : NaN;
   const margin = market ? notional / market.maxLeverage : NaN;
+  const risk = fresh && !user.error ? openingLiquidation(account, market, units, marks) : null;
   let issue = accountIssue(user);
   if (!issue) {
     if (
@@ -165,6 +167,8 @@ export function CarryTicket({
         " position before opening this carry.";
     else if (!(units > 0))
       issue = "Increase the amount to cover one hedge lot.";
+    else if (!risk) issue = "Waiting for the liquidation estimate.";
+    else if (risk.blocked) issue = risk.message;
     else if (account && margin + fee > openingBudget(account.withdrawableUsd))
       issue = "Margin and the opening fee exceed your budget after reserving 10% of free Phoenix collateral.";
   }
@@ -204,7 +208,9 @@ export function CarryTicket({
           {usd(impact == null ? null : fee + size * impact, true)}
         </TicketEstimate>
         <TicketEstimate label="Est. short margin" description="Estimated Phoenix collateral required to open the short hedge, before fees.">{usd(margin)}</TicketEstimate>
+        <TicketEstimate label="Liquidation distance" description="Estimated price rise from the mark to short liquidation, after the opening fee and with other markets held fixed.">{risk?.label ?? "—"}</TicketEstimate>
       </dl>
+      {risk?.message && issue !== risk.message && <p className="notice">{risk.message}</p>}
       {spot === null && (
         <p className="accountnote">
           Indicative swap quote unavailable. Review requests a fresh quote.
@@ -239,7 +245,8 @@ export function CarryTicket({
           asset={asset}
           amount={size}
           issue={issue}
-          maxLeverage={market?.maxLeverage}
+          market={market}
+          marks={marks}
           onDismiss={() => setReview(false)}
         />
       )}
