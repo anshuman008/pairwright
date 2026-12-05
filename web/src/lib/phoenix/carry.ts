@@ -43,7 +43,7 @@ export const CARRY_ASSETS: CarryAsset[] = [
 
 /**
  * Our lookup table holding Phoenix accounts shared by every trader for the
- * carry markets (created by spike/create-alt.ts). Saves ~31 bytes per account.
+ * carry markets: SOL, SPY and the top scanner markets (spike/create-alt.ts). Saves ~31 bytes per account.
  */
 export const PHOENIX_LOOKUP_TABLE =
   process.env.NEXT_PUBLIC_PHOENIX_ALT ?? "F9fFDiK7mXCpvUreM3F6rorU7QbhFsrTWpKT26Sk3H1n";
