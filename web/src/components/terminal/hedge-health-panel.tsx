@@ -28,7 +28,8 @@ export function HedgeHealthPanel({ record, asset, issue }: {
   const { fresh } = useQuotes([asset.perp]);
   const [reviewUnits, setReviewUnits] = useState<number | null>(null);
   const unavailable = error || user.error || (!fresh && health ? "Waiting for a fresh Phoenix mark." : "");
-  const blocker = issue || unavailable || (record.pending ? "A position update is awaiting confirmation." : "");
+  const positionUnits = user.account?.positions.find(p => p.symbol === asset.perp)?.units ?? 0;
+  const blocker = (positionUnits > 0 ? "Review the existing Phoenix long before re-hedging." : "") || issue || unavailable || (record.pending ? "A position update is awaiting confirmation." : "");
   const approx = health?.maintenanceRatioSource === "assumed" ? "approx. " : "";
   return <section className="hedge-health" aria-label="Hedge Health">
     <div className="between">
@@ -54,8 +55,10 @@ export function HedgeHealthPanel({ record, asset, issue }: {
         </Row>
       </dl>
       {health.adjustUnits !== 0 && <button className="accent-action" disabled={!!blocker} onClick={() => setReviewUnits(health.adjustUnits)}>Re-hedge</button>}
+      {health.adjustUnits !== 0 && positionUnits > 0 && <p className="accountnote">{blocker}</p>}
     </>}
-    {reviewUnits != null && <HedgeAdjustReview asset={asset} record={record} units={reviewUnits}
+    {reviewUnits != null && <HedgeAdjustReview asset={asset}
+      record={{ ...record, shortUnits: Math.max(0, -positionUnits) }} units={reviewUnits}
       issue={blocker || (reviewUnits !== health?.adjustUnits ? "Hedge size changed. Reopen Re-hedge to review the new size." : "")}
       onConfirmed={() => { user.refresh(); refresh(); }} onDismiss={() => setReviewUnits(null)} />}
   </section>;
