@@ -1,13 +1,57 @@
 # Pairwright
 
-Pairwright lets a trader build a long–short basket or buy a spot asset and short its matching perpetual on Solana. Each trade combines its legs in one wallet-signed transaction. Phoenix orders require the entire requested size to fill within the price limit. A failed leg reverts the trade.
+Pairwright is a trading terminal for hedged positions on Solana. It opens every leg of a trade in **one wallet-signed transaction**: either all legs fill in full, or none do and nothing is executed.
+
+- **Pairs and baskets:** long one market and short another (two to four Phoenix perp legs), sized in USD.
+- **Cash-and-carry:** buy a Solana spot token and short the matching Phoenix perp in the same transaction, then collect the perp's funding while price moves roughly cancel out.
+
+Other venues fill multi-leg trades one leg at a time, so a trader can end up with one leg open and the other missing. On Solana, a Jupiter swap and several Phoenix orders can share a single atomic transaction. Pairwright is built around that.
 
 [Watch the product walkthrough](docs/pairwright-demo.mp4)
 
+![Carry scanner](docs/screens/carry-scanner-1440.png)
+
+## What it does
+
+| Area | What the trader gets |
+|---|---|
+| **Trade** | Two to four perp legs in one transaction. A ratio chart of the legs, correlation, a funding estimate, lot-rounded sizes and per-leg price limits. The minimum-size shortcut adds 2% headroom, and opening keeps a 10% buffer of free Phoenix collateral. |
+| **Carry scanner** | 75 Phoenix markets matched to a Solana spot token: xStocks such as NVDAx and TSLAx, plus crypto. Each pair is price-checked against the Phoenix mark. Rows are ranked by net yield **at the trader's size**, using live Jupiter buy and sell quotes and Phoenix taker fees. Columns show round-trip cost, days to break even and net APR over 7, 30 or 90 days. **Trade** opens the row in the carry ticket. |
+| **Carry presets** | JitoSOL with a SOL short (staking yield plus funding) and SPYx with a SPY short. The ticket can also hedge JitoSOL the wallet already holds. |
+| **Hedge Health** | For each open carry: how far the short has drifted from the wallet's spot, the estimated liquidation price and its distance from the mark, the collateral needed for a 30% buffer, and a warning when funding flips against the short. One transaction re-sizes the hedge. A buy-back is reduce-only, so it can never flip the position. |
+| **Positions** | Pairs and carries opened on this device. Closing a carry sells the spot and buys back the short in one transaction, capping each leg at the recorded and available amounts. |
+| **Replay and alerts** | A seven-day carry replay that needs no wallet. Optional Web Push alerts fire when free margin drops below a threshold. |
+
+### Why Hedge Health matters
+
+The spot side of a carry sits in the wallet, and Phoenix only sees the short. When the price rises, the spot gains in the wallet while the short loses margin on Phoenix. A position can be fully hedged in dollar terms and still be liquidated. Pairwright shows the liquidation distance before opening: it warns below 30% and blocks below 15%. It then keeps monitoring the open position.
+
+## How a trade executes
+
+1. The app builds every leg client-side. Phoenix orders are immediate-or-cancel market orders with `minBaseUnitsToFill` set to the full size. Carry trades add Jupiter's swap instructions in front.
+2. Everything is compiled into one v0 transaction. A Pairwright address lookup table ([`F9fF…3H1n`](https://solscan.io/account/F9fFDiK7mXCpvUreM3F6rorU7QbhFsrTWpKT26Sk3H1n)) holds the Phoenix and Flight accounts that every trader shares, which keeps transactions well under the 1,232-byte limit. Measured with builder routing: a 4-leg pair is 796 bytes, and carry trades are 973–1,116 bytes. If a Jupiter route is still too large, the app retries with simpler routes.
+3. The transaction is simulated before the wallet is asked to sign. A leg that can't fill reverts the whole transaction (`OrderIocMinimumNotMet`). Insufficient margin is reported with the required and available amounts.
+4. After confirmation, the app records the fill prices from Phoenix and the spot amount actually received, read from the confirmed transaction.
+
+Orders are routed through Phoenix's Flight builder program at **2 bps**. That's Pairwright's revenue, collected on fills. The builder wallet's own trades skip routing, because Flight rejects self-routing.
+
+## Mainnet proof
+
+Live transactions on Solana mainnet from the test wallet:
+
+| What | Transaction |
+|---|---|
+| $5 NVDAx carry open: buy spot and short NVDA in one transaction (684 bytes) | [2fGCkW…](https://solscan.io/tx/2fGCkWMxtTRSqCEMyPsfrgP5pB9VNyxqTWKtN7fqQ6V2MkRb3ijrrfFPUQhpNwbWoupqgTeipojwL3T2pqdGCMW4) |
+| Same carry close: sell spot and reduce-only buy-back (673 bytes) | [5rPzxk…](https://solscan.io/tx/5rPzxkoMsSe8YCEqfEwgJQa3nbk4jdHwCWDTXmk7vyhzdyAHR9MNkpRS5ymNxgzjVyxtBGjubLHxqVs6UjB7849P) |
+| Flight builder registration at 2 bps | [ocNsjx…](https://solscan.io/tx/ocNsjxNbAK13esDmsTa8z7auAnHGCtui11fYo2SSgY8voLi5L9ZB8GmWWTfp9JmpSPCf6ud5VLWgbZ9v8cHXAJX) |
+| Lookup table creation | [5S64N6…](https://solscan.io/tx/5S64N6apmRFf6Yxw7DRRwAZMnK1RtKYVVJuCHjYj5x1hoaA3sHqR1CZ3J1U47s8wT3g8WWvVtZTW4GaX9tez4bUw) |
+
+The NVDAx carry round trip cost $0.0056 in trading costs plus 0.0016 SOL in network fees, and left no residual spot or position.
+
 ## Try the app
 
-1. Install Node.js 22.13 or newer. From the repo root, run the commands below.
-2. Set `SOLANA_RPC_URL` in `web/.env.local` to a Solana mainnet RPC endpoint.
+1. Install Node.js 22.13 or newer.
+2. Set `SOLANA_RPC_URL` in `web/.env.local` to a Solana mainnet RPC endpoint. It is used only by the server-side `/api/rpc` proxy and never reaches the browser.
 3. Run `npm run dev -- --port 3100` from `web`, then open [Pairwright locally](http://localhost:3100).
 
 ```sh
@@ -16,32 +60,43 @@ npm ci
 cp .env.example .env.local
 ```
 
-The catalog, funding history, and indicative ticket work with a disconnected wallet. Execution requires a compatible wallet, SOL for network fees, an active Phoenix trading account, and sufficient margin. Opening a carry position also requires USDC in the wallet for the spot purchase.
+The markets, scanner, funding history, replay and indicative tickets work without a wallet. Execution needs a Solana wallet (Phantom, Solflare or Backpack), SOL for network fees, an active Phoenix trading account and enough margin. Opening a carry also needs USDC in the wallet for the spot purchase.
 
-## Trading workflows
+Optional settings:
 
-- **Trade** supports two to four perp legs. Choose markets and USD sizes, review lot-rounded quantities and per-leg limits, then simulate and sign. The minimum-size shortcut adds 2% headroom. Opening checks reserve 10% of free Phoenix collateral. The onchain program makes the final margin decision.
-- **Carry** buys JitoSOL and shorts SOL, or buys SPYx and shorts SPY. Jupiter supplies the swap instructions. The app combines them with a Phoenix order in a v0 transaction using address lookup tables. The spot purchase and short settle together. Lot rounding and differences between spot and perp prices leave residual exposure.
-- **Positions** tracks pairs created on this device. Carry positions appear on both Carry and Positions. A carry close combines a spot sale with a reduce-only buy on Phoenix. It caps each leg at the recorded and available amounts.
+- `NEXT_PUBLIC_PHOENIX_BUILDER`: the Flight builder authority. Set it to an empty string to disable routing.
+- `NEXT_PUBLIC_PHOENIX_ALT`: overrides the lookup table.
+- `PAIRWRIGHT_DATA_DIR`, `VAPID_SUBJECT`: needed for margin alerts. Run the server continuously with writable storage. It checks Phoenix snapshots every 15 seconds and sends a Web Push when free margin crosses below the chosen threshold.
 
-## Carry monitoring and replay
+## Reading the numbers
 
-Open `/replay` without connecting a wallet. The 169 hourly observations span seven complete days. They pair Kraken JitoSOL/USD closes with Phoenix SOL marks and settlement amounts. The slider and margin-alert jump use modeled fills, fees and margin. The live quote button requests fresh Jupiter and Phoenix prices for the simulated quantities.
-
-On an open carry, the position card reads the opening fills, signed funding payments, available wallet balance, executable ask depth and spot sale quote. It shows residual dollar exposure and account-wide free margin (effective collateral less initial margin). It withholds full-position P&L when the tracked sizes or fill history cannot be reconciled. Review close prepares both legs for inspection before the wallet signs.
-
-Margin alerts require browser notification permission and HTTPS or localhost. Run the Next.js server continuously with writable persistent storage. It checks Phoenix snapshots every 15 seconds and sends a Web Push when free margin crosses below the chosen dollar threshold. Delivery re-arms after recovery. The server keeps subscriptions and generated VAPID keys in `web/.pairwright` or `PAIRWRIGHT_DATA_DIR`. Set `VAPID_SUBJECT` to your contact URI in production. An optional Yellowstone endpoint and token enable confirmed trader-account updates between snapshots. The app never needs a private trading key for alerts.
-
-## Reading carry estimates
-
-The displayed annual rate combines current short funding with the daily-equivalent staking rate for JitoSOL. It uses spot purchase notional as its basis. Fees, slippage, extra margin capital and future rate changes affect realized returns. The history chart uses settled Phoenix rates for the last 30 complete UTC days. A blank day means no settlements were returned for that date.
+- **Funding** in the scanner and ticket is the current hourly Phoenix rate, annualized. It changes every hour and can turn negative, at which point the short pays. Equity perps have no funding history in Pairwright.
+- **Net APR** subtracts the quoted round trip (swap in, swap out, Phoenix taker fees on both legs) spread over the chosen hold period. Spot pools with less than $50k of listed liquidity are hidden.
+- **Carry APR** for JitoSOL adds its staking yield. Rates are on the spot purchase notional and exclude the margin capital posted on Phoenix.
+- **Liquidation price** treats the account's other positions as fixed. It uses the maintenance ratio Phoenix reports for the account, or half the initial margin when the account has no positions. Phoenix makes the final margin decision.
+- **Spot mapping:** a market is listed only if a Jupiter-verified token with the matching ticker (an xStock for equities) prices within 3% of the Phoenix mark. This rejected 21 lookalike tokens. Rebuild it with `python3 scripts/build-spot-map.py src/lib/phoenix/spot-map.json`.
 
 ## Verification
 
-From `web`, run `npm run lint` and `npm run build`. With the local app running, this command builds and simulates a carry open for each asset and builds the corresponding closes. It only needs a public address. Replace the placeholder with an active Phoenix account.
+From `web`, run `npm run lint` and `npm run build`. With the app running on port 3100, these scripts check the trading paths. Only `carry-live.mts` sends transactions.
 
-```sh
-APP_ORIGIN=http://localhost:3100 npx tsx scripts/carry-sim.mts YOUR_PUBLIC_ADDRESS 5
-```
+| Script | What it does |
+|---|---|
+| `scripts/carry-sim.mts <address> [usd] [--pay-sol]` | Builds and simulates a carry open for each preset, and builds the matching closes |
+| `scripts/carry-scan.mts [usd] [top]` | Ranks the scanner and prices the top rows with live quotes |
+| `scripts/sim-legs.mts <address> SYM:side:usd …` | Simulates any pair or basket and prints Phoenix's failure logs |
+| `scripts/carry-live.mts <PERP> <usd ≤ 10>` | **Sends real transactions.** Opens a small carry, reads Hedge Health on the live position, then closes it. Needs `PHOENIX_PRIVATE_KEY` |
 
-For a simulation using SOL to fund the spot leg, append `--pay-sol`. The app uses wallet USDC. Simulation scripts do not sign or broadcast transactions.
+Prefix each with `APP_ORIGIN=http://localhost:3100 npx tsx`. The simulations only need a public address that has an active Phoenix account.
+
+`spike/` holds the original feasibility scripts: atomic pair simulation, carry transaction fit, lookup table creation and Flight builder registration.
+
+## Limitations
+
+- Positions are tracked in the browser's local storage. Phoenix nets positions per market, so the app blocks opening a pair or carry in a market where the account already holds a position.
+- Lot rounding leaves small hedge drift at tiny sizes, about 2.6% on a $5 NVDA carry.
+- The mainnet carry round trip above was signed from a script. Scanner-opened carries are otherwise verified by simulation, so run a small browser-wallet round trip before relying on them.
+
+## Built for
+
+The Solana Perps & Prediction Markets hackathon. Everything in this repository was built during the event, in December 2026.
