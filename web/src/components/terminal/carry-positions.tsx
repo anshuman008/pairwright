@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import {
-  CARRY_ASSETS,
   useCarryPositions,
   type CarryRecord,
   type CarryAsset,
 } from "@/hooks/use-carry";
+import { resolveCarryAsset } from "@/lib/phoenix/carry-scanner";
 import { HeldHedgeReview } from "./held-hedge";
 import { solscanTx } from "@/lib/phoenix/pair";
 import { MarginAlert } from "./margin-alert";
@@ -97,7 +97,7 @@ export function CarryPositions() {
   const allRecords = useCarryPositions(user.authority);
   const records = allRecords.filter((r) => r.status !== "closed");
   const [review, setReview] = useState<CarryRecord | null>(null);
-  const selectedAsset = CARRY_ASSETS.find((a) => a.id === review?.assetId);
+  const selectedAsset = review && resolveCarryAsset(review.assetId);
   const issue = accountIssue(user);
   return (
     <section className="position-section">
@@ -107,7 +107,7 @@ export function CarryPositions() {
       </div>
       {records.length ? (
         records.map((r) => {
-          const asset = CARRY_ASSETS.find((a) => a.id === r.assetId);
+          const asset = resolveCarryAsset(r.assetId);
           return (
             asset && (
               <PositionCard

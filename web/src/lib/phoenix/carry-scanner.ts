@@ -2,7 +2,7 @@
 // ranked by current funding, then costed at the user's size with real Jupiter
 // quotes so thin markets fall out on net yield, not headline funding.
 import { quoteSwap, USDC_MINT } from "../jupiter";
-import type { CarryAsset } from "./carry";
+import { CARRY_ASSETS, type CarryAsset } from "./carry";
 import type { MarketStats } from "./markets";
 import spotMap from "./spot-map.json";
 
@@ -32,6 +32,14 @@ export function carryAssetFor(m: SpotMarket): CarryAsset {
     holdYield: null,
     note: `${m.spotSymbol} hedged with the ${m.perp} perp: earns ${m.perp} funding.`,
   };
+}
+
+const assetsById = new Map(
+  [...CARRY_ASSETS, ...SPOT_MARKETS.map(carryAssetFor)].map(asset => [asset.id, asset]),
+);
+
+export function resolveCarryAsset(id: string) {
+  return assetsById.get(id);
 }
 
 export interface ScanRow {
