@@ -5,6 +5,7 @@ import {
   type CarryAsset,
   type CarryRecord,
 } from "@/hooks/use-carry";
+import { openingBudget } from "@/lib/phoenix/pair";
 import type { CarryPlan } from "@/lib/phoenix/carry";
 import {
   AtomicJoin,
@@ -87,8 +88,8 @@ export function CarryReview({
     plan &&
     account &&
     margin != null &&
-    margin + plan.short.feeUsd > account.withdrawableUsd
-      ? "Insufficient free Phoenix collateral for the quoted hedge and taker fee."
+    margin + plan.short.feeUsd > openingBudget(account.withdrawableUsd)
+      ? "The hedge and fee exceed your budget after reserving 10% of free Phoenix collateral."
       : "");
   const ready = !blocker && !error && !!account && (!!record || !!preview);
   async function sign() {
@@ -96,7 +97,7 @@ export function CarryReview({
     sent.current = true;
     try {
       if (record) await close(record, account);
-      else await open(asset, amount);
+      else if (preview) await open(asset, amount, preview);
       refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -165,8 +166,8 @@ export function CarryReview({
           </dl>
           {state.stage === "idle" && (
             <p className="accountnote">
-              Signing requests a fresh route, size and limit price. Your wallet
-              shows the final transaction and Solana network fee in SOL.
+              Your wallet receives this reviewed swap and hedge together. An expired
+              quote requires a new review.
             </p>
           )}
         </>

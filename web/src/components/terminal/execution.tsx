@@ -16,6 +16,7 @@ import type { PairRecord } from "@/lib/pairs-store";
 import type { MarketInfo } from "@/lib/phoenix/markets";
 import {
   DEFAULT_SLIPPAGE,
+  openingBudget,
   LegTooSmallError,
   resolveLegs,
   solscanTx,
@@ -62,8 +63,8 @@ export function openQuote(
       [leg] = resolveLegs([{ symbol, side, usd: value }], marks, markets);
     } catch (e) {
       if (e instanceof LegTooSmallError) {
-        minimumUsd = Math.ceil(e.minUsd * 100) / 100;
-        issue = `Enter at least ${usd(minimumUsd)} for one ${symbol} lot at the current mark.`;
+        minimumUsd = Math.ceil(e.minUsd * 1.02 * 100) / 100;
+        issue = `Enter at least ${usd(Math.ceil(e.minUsd * 100) / 100)} for one ${symbol} lot at the current mark.`;
       } else {
         issue = "Quote unavailable.";
       }
@@ -229,8 +230,8 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
     0,
   );
   const fees = legs.reduce((s, l) => s + l.feeUsd, 0);
-  if (!closing && account && margin + fees > account.withdrawableUsd)
-    issue = "Free collateral no longer covers the estimated margin and fees.";
+  if (!closing && account && margin + fees > openingBudget(account.withdrawableUsd))
+    issue = "Margin and fees exceed the opening budget after reserving 10% of free collateral.";
   const submit = async () => {
     if (!intent || issue || latch.current || !account || state.stage !== "idle")
       return;

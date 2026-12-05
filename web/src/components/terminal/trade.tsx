@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useFunding, useMarkets, usePairs } from "@/hooks/use-phoenix";
-import { MAX_LEGS, type ResolvedLeg, type Side } from "@/lib/phoenix/pair";
+import { openingBudget, MAX_LEGS, type ResolvedLeg, type Side } from "@/lib/phoenix/pair";
 import {
   accountIssue,
   afterHours,
@@ -127,8 +127,8 @@ export function Trade() {
     return (l.side === "long" ? -1 : 1) * fundingNotional * rate.dailyRate;
   });
   let issue = accountIssue(user);
-  if (!issue && account && margin + fees > account.withdrawableUsd)
-    issue = `This pair needs about ${usd(margin + fees)} including opening fees. You have ${usd(account.withdrawableUsd)} free. Reduce size by editing the legs, or add collateral on Phoenix.`;
+  if (!issue && account && margin + fees > openingBudget(account.withdrawableUsd))
+    issue = `This pair needs about ${usd(margin + fees)} including opening fees. Your opening budget is ${usd(openingBudget(account.withdrawableUsd))} after reserving 10% of free collateral. Reduce size by editing the legs, or add collateral on Phoenix.`;
   const pick = (side: Side, symbol: string) => {
     if (!picker) return;
     update(
@@ -209,7 +209,7 @@ export function Trade() {
                         className="remove"
                         onClick={() => setAmount(i, minimumUsd)}
                       >
-                        Use minimum {usd(quote.minimumUsd)}
+                        Use {usd(quote.minimumUsd)} with 2% headroom
                       </button>
                     )}
                   </div>

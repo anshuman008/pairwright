@@ -52,7 +52,10 @@ export function useCarryYield(asset: CarryAsset): CarryYield {
   const stats = useMarketStats();
   const jito = useJitoApy();
   const st = stats[asset.perp];
-  const holdApr = asset.holdYield === "staking" ? (jito ?? 0) : 0;
+  // Convert effective staking APY to a simple annual rate on the same daily basis as funding.
+  const holdApr = asset.holdYield === "staking" && jito != null
+    ? 365 * Math.expm1(Math.log1p(jito) / 365)
+    : 0;
   if (!st) return { fundingApr: null, holdApr, totalApr: null, dailyUsd: () => null };
   const { fundingApr, totalApr } = carryApr(st.fundingDailyRate, holdApr);
   return { fundingApr, holdApr, totalApr, dailyUsd: (usd) => (usd * totalApr) / 365 };
@@ -184,7 +187,7 @@ export function useCarryTrade() {
   );
 
   const open = useCallback(
-    async (asset: CarryAsset, usd: number, slippage = DEFAULT_SLIPPAGE): Promise<CarryRecord | null> => {
+    async (asset: CarryAsset, usd: number, plan: CarryPlan): Promise<CarryRecord | null> => {
       if (!publicKey) throw new Error("Connect a wallet first");
       const authority = publicKey.toBase58();
       try {
@@ -197,7 +200,14 @@ export function useCarryTrade() {
           });
           return null;
         }
-        const plan = await quote(asset, usd, slippage);
+        if (!plan.tx.message.staticAccountKeys[0].equals(publicKey) ||
+            plan.short.symbol !== asset.perp ||
+            plan.swap.inAmount !== BigInt(Math.round(usd * 1e6))) {
+          throw new Error("The ticket changed. Review a new carry quote.");
+        }
+        if (await connection.getBlockHeight("confirmed") >= plan.lastValidBlockHeight) {
+          throw new Error("The reviewed quote expired. Return to Carry for a new quote.");
+        }
         const signature = await execute(plan);
         if (!signature) return null;
         const received = await spotReceived(connection, signature, authority, asset.spotMint).catch(() => null);
@@ -222,7 +232,7 @@ export function useCarryTrade() {
         return null;
       }
     },
-    [connection, execute, publicKey, quote],
+    [connection, execute, publicKey],
   );
 
   /**
@@ -244,7 +254,15 @@ export function useCarryTrade() {
         ]);
         const pos = account.positions.find((p) => p.symbol === asset.perp);
         const shortUnits = pos && pos.units < 0 ? Math.min(record.shortUnits, -pos.units) : 0;
-        const spotAmount = BigInt(record.spotAmount) < held ? BigInt(record.spotAmount) : held;
+        const purchased = record.spotConfirmed
+          ? BigInt(record.spotAmount)
+          : await spotReceived(connection, record.openSig, authority, asset.spotMint);
+        if (purchased == null || purchased <= ZERO) {
+          throw new Error("Could not verify the original spot purchase. Retry when its confirmed transaction is available.");
+        }
+        const reviewedCap = BigInt(record.spotAmount);
+        const available = purchased < held ? purchased : held;
+        const spotAmount = available < reviewedCap ? available : reviewedCap;
         if (shortUnits <= 0 || spotAmount <= ZERO) {
           setState({
             stage: "failed",

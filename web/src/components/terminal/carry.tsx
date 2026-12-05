@@ -114,8 +114,8 @@ export function Carry() {
             )}
           </div>
           <p className="carry-note">
-            Funding changes hourly. Positive funding pays the short. Negative
-            funding costs money and can turn total carry negative.
+            Estimates use the spot purchase amount and current rates, before trading costs.
+            Funding changes hourly and can turn carry negative.
           </p>
         </section>
         <CarryTicket

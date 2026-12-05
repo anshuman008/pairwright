@@ -6,7 +6,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import type { CarryAsset } from "@/hooks/use-carry";
 import { USDC_MINT, type JupQuote } from "@/lib/jupiter";
 import type { MarketInfo } from "@/lib/phoenix/markets";
-import { floorTo } from "@/lib/phoenix/pair";
+import { openingBudget, floorTo } from "@/lib/phoenix/pair";
 import {
   accountIssue,
   afterHours,
@@ -160,8 +160,8 @@ export function CarryTicket({
         " position before opening this carry.";
     else if (!(units > 0))
       issue = "Increase the amount to cover one hedge lot.";
-    else if (account && margin + fee > account.withdrawableUsd)
-      issue = "Insufficient Phoenix collateral for margin and the opening fee.";
+    else if (account && margin + fee > openingBudget(account.withdrawableUsd))
+      issue = "Margin and the opening fee exceed your budget after reserving 10% of free Phoenix collateral.";
   }
   return (
     <section className="panel ticket">
