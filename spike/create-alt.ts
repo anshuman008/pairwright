@@ -7,13 +7,21 @@ import { AddressLookupTableProgram, ComputeBudgetProgram, Connection, Keypair, P
 import bs58 from "bs58";
 
 const kp = Keypair.fromSecretKey(bs58.decode(process.env.PHOENIX_PRIVATE_KEY!));
-const OTHER = "ExBBZzsJ2sYUDWMUDYwAHqJJKdT2XMa1mUDDHxv5HPK3"; // any second trader, to find shared accounts
+// Two traders that are not the builder, to find accounts shared by everyone.
+const TRADER_A = "CUJAyyFJrngLFHRcrqihND21gVNj926XDaJskT47T1e3";
+const TRADER_B = "9RSa7rTvFob5Hidd6EMQ5G5PeAEX9B1R5uE2uyTwPmn2";
+// --flight <builder>: measure Flight-wrapped orders, so the table also holds Flight's shared accounts.
 const args = process.argv.slice(2);
 const extendIdx = args.indexOf("--extend");
 const existing = extendIdx >= 0 ? new PublicKey(args.splice(extendIdx, 2)[1]) : null;
+const flightIdx = args.indexOf("--flight");
+const builder = flightIdx >= 0 ? args.splice(flightIdx, 2)[1] : null;
 const symbols = args;
 const conn = new Connection(process.env.MAINNET_RPC_URL!, "confirmed");
-const client = createPhoenixClient({ apiUrl: "https://perp-api.phoenix.trade", rpcUrl: process.env.MAINNET_RPC_URL!, exchangeMetadata: { stream: false } });
+const client = createPhoenixClient({
+  apiUrl: "https://perp-api.phoenix.trade", rpcUrl: process.env.MAINNET_RPC_URL!, exchangeMetadata: { stream: false },
+  ...(builder ? { flight: { builderAuthority: builder as any } } : {}),
+});
 await client.exchange.ready();
 
 async function accounts(authority: string, symbol: string) {
@@ -23,7 +31,7 @@ async function accounts(authority: string, symbol: string) {
 }
 const shared = new Set<string>();
 for (const symbol of symbols) {
-  const [a, b] = await Promise.all([accounts(kp.publicKey.toBase58(), symbol), accounts(OTHER, symbol)]);
+  const [a, b] = await Promise.all([accounts(TRADER_A, symbol), accounts(TRADER_B, symbol)]);
   const bSet = new Set(b.accts.map((x) => x.address));
   a.accts.filter((x) => x.role < 2 && bSet.has(x.address) && x.address !== a.program).forEach((x) => shared.add(x.address));
 }
