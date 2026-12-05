@@ -34,7 +34,7 @@ Margin alerts require browser notification permission and HTTPS or localhost. Ru
 
 ## Reading carry estimates
 
-The displayed annual rate combines current short funding with the daily-equivalent staking rate for JitoSOL. It uses spot purchase notional as its basis. Fees, slippage, extra margin capital and future rate changes affect realized returns. The history chart covers observed days from the bundled Phoenix funding snapshot. SPY currently has no historical samples in that snapshot.
+The displayed annual rate combines current short funding with the daily-equivalent staking rate for JitoSOL. It uses spot purchase notional as its basis. Fees, slippage, extra margin capital and future rate changes affect realized returns. The history chart uses settled Phoenix rates for the last 30 complete UTC days. A blank day means no settlements were returned for that date.
 
 ## Verification
 
