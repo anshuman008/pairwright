@@ -45,6 +45,7 @@ export function openQuote(
   fresh: boolean,
 ) {
   let issue = "";
+  let minimumUsd: number | undefined;
   let leg: ResolvedLeg | undefined;
   const market = markets[symbol],
     value = Number(amount);
@@ -60,12 +61,14 @@ export function openQuote(
     try {
       [leg] = resolveLegs([{ symbol, side, usd: value }], marks, markets);
     } catch (e) {
-      issue =
-        e instanceof LegTooSmallError
-          ? `This size rounds to 0 lots. Enter at least ${usd(Math.ceil(e.minUsd * 100) / 100)} for ${symbol} at the current mark.`
-          : "Quote unavailable.";
+      if (e instanceof LegTooSmallError) {
+        minimumUsd = Math.ceil(e.minUsd * 100) / 100;
+        issue = `Enter at least ${usd(minimumUsd)} for one ${symbol} lot at the current mark.`;
+      } else {
+        issue = "Quote unavailable.";
+      }
     }
-  return { leg, issue };
+  return { leg, issue, minimumUsd };
 }
 export function changed(pair: PairRecord, account: AccountState) {
   return pair.legs.some(

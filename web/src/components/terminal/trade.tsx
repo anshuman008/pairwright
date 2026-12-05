@@ -65,6 +65,9 @@ export function Trade() {
     sessionStorage.setItem("pairwright:draft", JSON.stringify(sorted));
     window.dispatchEvent(new Event(draftEvent));
   };
+  const setAmount = (index: number, amount: string) => {
+    update(legs.map((leg, i) => i === index ? { ...leg, amount } : leg));
+  };
   const catalog = useMarkets();
   const user = usePhoenixAccount();
   const { authority, account, refresh } = user;
@@ -91,6 +94,7 @@ export function Trade() {
     if (pendingSymbols.has(l.symbol)) {
       quotes[i] = {
         leg: undefined,
+        minimumUsd: undefined,
         issue:
           "A previous transaction for " +
           l.symbol +
@@ -100,6 +104,10 @@ export function Trade() {
   }
   const resolved = quotes.flatMap((q) => (q.leg ? [q.leg] : []));
   const complete = resolved.length === legs.length;
+  const blockedLegs = legs.filter((_, i) => quotes[i].issue).map((leg) => leg.symbol);
+  const legBlocker = blockedLegs.length
+    ? `Review is blocked. Check ${blockedLegs.join(", ")} above.`
+    : null;
   const sum = (f: (leg: ResolvedLeg) => number) =>
     complete ? resolved.reduce((s, l) => s + f(l), 0) : NaN;
   const gross = legs.every((l) => Number(l.amount) > 0)
@@ -152,6 +160,9 @@ export function Trade() {
           </div>
           {legs.map((l, i) => {
             const m = catalog.bySymbol[l.symbol];
+            const quote = quotes[i];
+            const minimumUsd = quote.minimumUsd?.toFixed(2);
+            const noteId = `leg-note-${l.symbol}`;
             return (
               <div key={l.symbol} className="leg">
                 <div className="between">
@@ -178,24 +189,30 @@ export function Trade() {
                   <label className="notion">
                     <input
                       aria-label={`${l.symbol} ${l.side} amount in USD`}
+                      aria-describedby={quote.issue ? noteId : undefined}
+                      aria-invalid={quote.minimumUsd !== undefined || undefined}
                       inputMode="decimal"
                       value={l.amount}
                       onChange={(e) => {
                         if (/^\d*\.?\d*$/.test(e.target.value))
-                          update(
-                            legs.map((leg, j) =>
-                              i === j
-                                ? { ...leg, amount: e.target.value }
-                                : leg,
-                            ),
-                          );
+                          setAmount(i, e.target.value);
                       }}
                     />
                     <small>USD</small>
                   </label>
                 </div>
-                {quotes[i].issue && (
-                  <p className="legnote">{quotes[i].issue}</p>
+                {quote.issue && (
+                  <div className="legnote">
+                    <p id={noteId}>{quote.issue}</p>
+                    {minimumUsd !== undefined && (
+                      <button
+                        className="remove"
+                        onClick={() => setAmount(i, minimumUsd)}
+                      >
+                        Use minimum {usd(quote.minimumUsd)}
+                      </button>
+                    )}
+                  </div>
                 )}
                 {afterHours(m) && <p className="notice">{afterHours(m)}</p>}
                 {group(legs, l.side).length > 1 && (
@@ -245,6 +262,7 @@ export function Trade() {
             </p>
           )}
           {issue && <p className="accountnote">{issue}</p>}
+          {legBlocker && <p className="accountnote" role="status">{legBlocker}</p>}
           {account?.state === "uninitialized" ? (
             <>
               <a
