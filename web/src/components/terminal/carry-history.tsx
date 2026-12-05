@@ -24,7 +24,7 @@ function FundingPlot({ days }: { days: [string, number, number][] }) {
       width: element.clientWidth,
       height: element.clientHeight,
       layout: {
-        background: { type: ColorType.Solid, color: "#131416" },
+        background: { type: ColorType.Solid, color: "transparent" },
         textColor: "#a8a7b1",
         fontSize: 11,
       },
@@ -117,8 +117,7 @@ export function CarryHistory({ symbol }: { symbol: string }) {
               {days[days.length - 1][0]} UTC
             </p>
             <p className="accountnote">
-              Blank dates have no observations. Each observed day counts
-              equally.
+              Missing dates are excluded from both averages.
             </p>
           </>
         ) : (

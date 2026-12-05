@@ -5,7 +5,7 @@ body {
 .pw-shell {
   display: grid;
   grid-template-columns: clamp(172px, 15vw, 212px) minmax(0, 1fr);
-  gap: clamp(16px, 2vw, 30px);
+  gap: clamp(16px, 1.5vw, 24px);
   max-width: 1700px;
   min-height: 100dvh;
   margin: auto;
@@ -26,7 +26,7 @@ body {
   flex-direction: column;
   height: calc(100dvh - 34px);
   min-height: 360px;
-  background: linear-gradient(148deg, #272729, #141517 42%, #0e1011);
+  background: linear-gradient(165deg, #1b1c1e, #101113 65%);
   border: 1px solid var(--line);
   border-radius: 15px;
 }
@@ -48,6 +48,7 @@ body {
 .site-rail nav {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 4px;
   height: auto;
   padding: 14px 9px;
@@ -101,12 +102,12 @@ body {
 .pw-shell .panel,
 .pw-shell .card {
   border-radius: 14px;
-  background: linear-gradient(170deg, #171719, #0e1011);
+  background: linear-gradient(168deg, #17181a, #121315);
   box-shadow: inset 0 1px 0 #ffffff03;
 }
 .pw-shell .cta,
 .btn.silver {
-  background: linear-gradient(165deg, #fff, #e7e7e8 55%, #bfbfc2);
+  background: linear-gradient(#f4f4f5, #dedee1);
   color: #151517;
   border: 1px solid #d1d1d3;
   border-radius: 8px;
@@ -128,8 +129,52 @@ body {
   font-weight: 430;
   letter-spacing: -0.045em;
 }
+.pw-shell .k,
+.pw-shell .tag,
+.pw-shell .count,
+.pw-shell .period {
+  font-family: inherit;
+}
 .pw-shell .k {
-  letter-spacing: 0.015em;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 450;
+  text-transform: none;
+}
+.pw-shell .titleline h2 {
+  font-size: clamp(24px, 2.4vw, 34px);
+  font-weight: 560;
+  letter-spacing: -0.045em;
+}
+.pw-shell .sectiontitle {
+  font-size: 17px;
+  font-weight: 550;
+}
+.pw-shell .details dd {
+  font-family: inherit;
+}
+.pw-shell .card strong {
+  font:
+    550 15px/1.4 "DM Sans Variable",
+    sans-serif;
+}
+.pw-shell .chartfoot {
+  font-family: inherit;
+  font-size: 11px;
+}
+.pw-shell .period,
+.pw-shell .outline,
+.pw-shell .card,
+.pw-shell .carry-choice,
+.pw-shell .wallet,
+.pw-shell .replay-shortcut {
+  transition:
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    color 140ms ease-out;
+}
+.pw-shell .period:hover:enabled {
+  background-color: var(--inset);
 }
 .pw-shell .leg,
 .pw-shell .carry-choice,
@@ -225,7 +270,7 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .site-rail nav a {
+  .pw-shell :is(a, button) {
     transition: none;
   }
 }

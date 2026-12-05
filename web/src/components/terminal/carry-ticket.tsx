@@ -164,9 +164,9 @@ export function CarryTicket({
       issue = "Margin and the opening fee exceed your budget after reserving 10% of free Phoenix collateral.";
   }
   return (
-    <section className="panel ticket">
+    <section className="panel ticket carry-ticket">
       <h2 className="sectiontitle">Open carry</h2>
-      <div className="leg">
+      <div className="carry-size-field">
         <label htmlFor="carry-size" className="k">
           Spot purchase amount
         </label>
@@ -180,7 +180,7 @@ export function CarryTicket({
                 setAmount(e.target.value);
             }}
           />
-          <small>USD</small>
+          <small>USDC</small>
         </div>
       </div>
       <dl className="details">
@@ -215,10 +215,10 @@ export function CarryTicket({
       </p>
       <AtomicJoin legs={[{ side: "long" }, { side: "short" }]} />
       {afterHours(market) && <p className="notice">{afterHours(market)}</p>}
-      <p className="accountnote">
-        {authority ? issue : "Connect a wallet to review this carry."}{" "}
+      {authority && issue && <p className="accountnote">
+        {issue}{" "}
         {account?.state === "uninitialized" && <PhoenixLink />}
-      </p>
+      </p>}
       <button
         className="cta"
         disabled={!!authority && !!issue}

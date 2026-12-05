@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
+import { Icon } from "./icon";
 import { useState } from "react";
 import {
   CARRY_ASSETS,
@@ -27,13 +29,21 @@ function AssetChoice({
   const { fresh } = useQuotes([asset.perp]);
   return (
     <button className="carry-choice" aria-pressed={selected} onClick={onSelect}>
-      <span>
+      <Image
+        className="carry-symbol"
+        src={`/assets/${asset.id}.webp`}
+        width={32}
+        height={32}
+        alt=""
+        unoptimized
+      />
+      <span className="choice-name">
         <strong>{asset.label}</strong>
         <small>{asset.perp} perp hedge</small>
       </span>
-      <span className="mono">
+      <span className="choice-yield">
         {percent(fresh && (!asset.holdYield || apy != null) ? totalApr : null)}
-        <small>Total APR</small>
+        <small>Est. APR</small>
       </span>
     </button>
   );
@@ -55,12 +65,21 @@ export function Carry() {
     <main className="wrap workspace carry-page">
       <div className="top">
         <h1>Cash &amp; carry</h1>
-        <span className="feed">JUPITER × PHOENIX</span>
+        <Link
+          className="replay-shortcut"
+          href="/replay"
+          aria-label="Explore the seven-day JitoSOL replay without a wallet"
+        >
+          <Icon name="clock-history" />
+          7-day replay
+        </Link>
       </div>
-      <p className="carry-replay-link"><Link className="all" href="/replay">Replay a week of JitoSOL carry without a wallet →</Link></p>
       <div className="layout">
-        <section className="panel">
-          <div className="carry-picker" aria-label="Carry asset">
+        <section
+          className="panel carry-overview"
+          aria-labelledby="carry-market"
+        >
+          <div className="carry-picker" role="group" aria-label="Carry market">
             {CARRY_ASSETS.map((a) => (
               <AssetChoice
                 key={a.id}
@@ -70,54 +89,44 @@ export function Carry() {
               />
             ))}
           </div>
-          <div className="charthead">
-            <div className="titleline">
-              <h2>
-                {asset.label} <span className="slash">/</span> {asset.perp}
-              </h2>
-            </div>
-            <div className="marks">
-              <span className="tag long">↗ Buy {asset.label} spot</span>
-              <span className="tag short">↘ Short {asset.perp} perp</span>
-            </div>
+          <div className="carry-market">
+            <h2 id="carry-market">
+              {asset.label} <span className="slash">/</span> {asset.perp}
+            </h2>
             <p className="carry-intro">
               {asset.holdYield
-                ? "Hold staked SOL"
+                ? "Hold JitoSOL for staking yield"
                 : "Hold tokenized S&P 500 exposure"}{" "}
-              and short a matching dollar amount on Phoenix so price moves
-              roughly offset.
+              and hedge the spot value with a {asset.perp} short on Phoenix.
             </p>
           </div>
-          <div className="chartmain between">
+          <dl className="carry-readout">
             <div>
-              <p className="k">Current total APR</p>
-              <b
-                className={
-                  "value " + (total == null ? "" : total < 0 ? "short" : "long")
-                }
-              >
+              <dt>Estimated total APR</dt>
+              <dd className={total == null ? "" : total < 0 ? "short" : "long"}>
                 {percent(total)}
-              </b>
+              </dd>
             </div>
-            <div className="carry-right">
-              <p className="k">Estimated per day</p>
-              <b className="sym">{usd(daily, true)}</b>
+            <div>
+              <dt>Estimated per day</dt>
+              <dd>{usd(daily, true)}</dd>
             </div>
-          </div>
-          <div className="carry-rates">
-            <span>
-              Short funding APR{" "}
-              <b>{percent(fresh ? rates.fundingApr : null)}</b>
-            </span>
+          </dl>
+          <dl className="carry-sources">
+            <div>
+              <dt>Short funding APR</dt>
+              <dd>{percent(fresh ? rates.fundingApr : null)}</dd>
+            </div>
             {asset.holdYield && (
-              <span>
-                Jito staking APY <b>{percent(staking)}</b>
-              </span>
+              <div>
+                <dt>Jito staking APY</dt>
+                <dd>{percent(staking)}</dd>
+              </div>
             )}
-          </div>
+          </dl>
           <p className="carry-note">
-            Estimates use the spot purchase amount and current rates, before trading costs.
-            Funding changes hourly and can turn carry negative.
+            Based on the spot purchase amount, before trading costs. Funding
+            updates hourly and can turn negative.
           </p>
         </section>
         <CarryTicket
