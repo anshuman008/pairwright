@@ -174,7 +174,7 @@ export function CarryScanner({ selectedMarket, onTrade }: Props) {
                     </span>
                     <span className="scan-name">
                       <strong>{m.spotSymbol}</strong>{" "}
-                      <small>/ {m.spotSymbol === m.perp ? "PERP" : `${m.perp} PERP`}</small>
+                      <small>/ {m.perp} PERP</small>
                       <span className="scan-class">{m.assetClass}</span>
                     </span>
                   </button>
