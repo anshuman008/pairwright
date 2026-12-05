@@ -281,3 +281,51 @@
   display: flex;
   gap: 4px;
 }
+
+.hedge-health {
+  border-block: 1px solid var(--line);
+  padding-block: 16px;
+  margin-block: 16px;
+}
+.hedge-chip {
+  padding: 2px 9px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.hedge-chip.ok { color: var(--long); }
+.hedge-chip.watch { color: var(--color-warning); }
+.hedge-chip.act { color: var(--short); }
+.hedge-reasons {
+  padding-left: 1.2em;
+  margin-top: 8px;
+  list-style: disc;
+  color: var(--muted);
+  font-size: 13px;
+}
+.hedge-health dd { text-align: right; }
+.hedge-topup { display: block; }
+.hedge-track {
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--short) 0 33.333%, var(--color-warning) 33.333% 66.667%, var(--long) 66.667%);
+  position: relative;
+}
+.hedge-track i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  background: var(--text);
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+}
+.hedge-scale {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) auto;
+  margin-top: 5px;
+  font: 11px var(--mono);
+  color: var(--muted);
+}

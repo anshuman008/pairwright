@@ -9,6 +9,7 @@ import {
 import { HeldHedgeReview } from "./held-hedge";
 import { solscanTx } from "@/lib/phoenix/pair";
 import { MarginAlert } from "./margin-alert";
+import { HedgeHealthPanel } from "./hedge-health-panel";
 import { CarryMonitor } from "./carry-monitor";
 import { CarryReview } from "./carry-review";
 import { accountIssue, usePhoenixAccount } from "./shared";
@@ -78,7 +79,10 @@ function PositionCard({
         )}
       </div>
       {record.status === "open" && (
-        <CarryMonitor record={record} asset={asset} />
+        <>
+          <HedgeHealthPanel key={authority} record={record} asset={asset} issue={issue} />
+          <CarryMonitor record={record} asset={asset} />
+        </>
       )}
       {authority && record.status === "open" && !record.pending && (
         <MarginAlert authority={authority} record={record} onReview={onClose} />
