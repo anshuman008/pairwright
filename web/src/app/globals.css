@@ -16,6 +16,10 @@
 }
 
 :root {
+  --report-surface: linear-gradient(155deg, #ffffff04, transparent 45%), linear-gradient(180deg, #111315, #101213 48%, #0b0d0f);
+  --raised-surface: linear-gradient(140deg, #ffffff06, transparent 48%), linear-gradient(180deg, #1a191c, #151517 80%, #121214);
+  --edge-light: inset 0 1px 0 #ffffff09;
+  --silver-surface: linear-gradient(174deg, #ffffff60, transparent 42%), linear-gradient(180deg, #fdfdfd 0%, #ededed 42%, #c3c3c3 89%, #cdcdcd);
   --bg: var(--color-canvas);
   --panel: var(--color-panel);
   --inset: var(--color-inset);
