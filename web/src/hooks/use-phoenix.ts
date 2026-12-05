@@ -17,6 +17,7 @@ import {
   type LegInput,
   type ResolvedLeg,
 } from "@/lib/phoenix/pair";
+import { phoenixLookupTables } from "@/lib/phoenix/carry";
 import { addPair, basketRatio, listPairs, markPairClosed, type PairRecord } from "@/lib/pairs-store";
 
 // ---------- markets ----------
@@ -178,7 +179,9 @@ export function usePairTrade() {
   const execute = useCallback(
     async (legIxs: Awaited<ReturnType<typeof buildOpenIxs>>, legs?: ResolvedLeg[]) => {
       if (!publicKey) throw new Error("Connect a wallet first");
-      const { tx, lastValidBlockHeight } = await buildTx(connection, publicKey, legIxs);
+      const { tx, lastValidBlockHeight } = await buildTx(connection, publicKey, legIxs, {
+        lookupTables: await phoenixLookupTables(connection),
+      });
       setState({ stage: "simulating", legs });
       const sim = await simulate(connection, tx);
       if (!sim.ok) {
