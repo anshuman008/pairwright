@@ -1,0 +1,100 @@
+// Carry Scanner: every Phoenix perp with a price-verified Solana spot token,
+// ranked by current funding, then costed at the user's size with real Jupiter
+// quotes so thin markets fall out on net yield, not headline funding.
+import { quoteSwap, USDC_MINT } from "../jupiter";
+import type { CarryAsset } from "./carry";
+import type { MarketStats } from "./markets";
+import spotMap from "./spot-map.json";
+
+export interface SpotMarket {
+  perp: string;
+  assetClass: string;
+  spotMint: string;
+  spotSymbol: string;
+  spotDecimals: number;
+  /** Perp base units represented by one spot token (1/1000 for k-markets like kBONK). */
+  perpUnitsPerToken: number;
+  listedLiquidityUsd: number;
+  priceRatioAtBuild: number;
+}
+
+export const SPOT_MARKETS: SpotMarket[] = spotMap.markets;
+export const SPOT_MAP_BUILT_AT: string = spotMap.builtAt;
+
+/** Any scanner row can be traded with the existing carry planner. */
+export function carryAssetFor(m: SpotMarket): CarryAsset {
+  return {
+    id: `scan-${m.perp.toLowerCase()}`,
+    label: m.spotSymbol,
+    spotMint: m.spotMint,
+    spotDecimals: m.spotDecimals,
+    perp: m.perp,
+    holdYield: null,
+    note: `${m.spotSymbol} hedged with the ${m.perp} perp: earns ${m.perp} funding.`,
+  };
+}
+
+export interface ScanRow {
+  market: SpotMarket;
+  /** Current funding on the short, annualized fraction (> 0 = short earns). */
+  fundingApr: number;
+  mark: number;
+  volume24hUsd: number;
+}
+
+/** Markets where the short currently earns, best first. */
+export function rankCarry(
+  stats: Record<string, MarketStats>,
+  opts: { minLiquidityUsd?: number; minFundingApr?: number } = {},
+): ScanRow[] {
+  const minLiq = opts.minLiquidityUsd ?? 50_000;
+  const minApr = opts.minFundingApr ?? 0;
+  return SPOT_MARKETS.flatMap((market) => {
+    const st = stats[market.perp];
+    if (!st || market.listedLiquidityUsd < minLiq) return [];
+    const fundingApr = st.fundingDailyRate * 365;
+    return fundingApr > minApr ? [{ market, fundingApr, mark: st.mark, volume24hUsd: st.volume24hUsd }] : [];
+  }).sort((a, b) => b.fundingApr - a.fundingApr);
+}
+
+export interface CarryCost {
+  sizeUsd: number;
+  /** Swap in + swap out shortfall vs. size, USD (price impact + AMM fees). */
+  swapCostUsd: number;
+  /** Phoenix taker fee to open and close the short, USD. */
+  perpFeesUsd: number;
+  roundTripUsd: number;
+  /** Funding earned per day at the current rate, USD. */
+  dailyCarryUsd: number;
+  /** Days of current funding needed to pay back the round trip. */
+  breakEvenDays: number;
+  /** Annualized net yield if held `holdDays` at the current rate. */
+  netApr: number;
+  holdDays: number;
+}
+
+/**
+ * Cost a carry at `sizeUsd` using live quotes: buy spot with USDC, then quote
+ * selling that spot straight back. Funding is the current rate (it changes hourly).
+ */
+export async function costCarry(row: ScanRow, sizeUsd: number, takerFee: number, holdDays = 30): Promise<CarryCost> {
+  const usdcIn = BigInt(Math.round(sizeUsd * 1e6));
+  const buy = await quoteSwap({ inputMint: USDC_MINT, outputMint: row.market.spotMint, amount: usdcIn, slippageBps: 100, maxAccounts: 40 });
+  const sell = await quoteSwap({
+    inputMint: row.market.spotMint, outputMint: USDC_MINT, amount: BigInt(buy.outAmount), slippageBps: 100, maxAccounts: 40,
+  });
+  const swapCostUsd = Math.max(0, sizeUsd - Number(sell.outAmount) / 1e6);
+  const perpFeesUsd = 2 * sizeUsd * takerFee;
+  const roundTripUsd = swapCostUsd + perpFeesUsd;
+  const dailyCarryUsd = (sizeUsd * row.fundingApr) / 365;
+  return {
+    sizeUsd,
+    swapCostUsd,
+    perpFeesUsd,
+    roundTripUsd,
+    dailyCarryUsd,
+    breakEvenDays: dailyCarryUsd > 0 ? roundTripUsd / dailyCarryUsd : Infinity,
+    netApr: row.fundingApr - (roundTripUsd / sizeUsd) * (365 / holdDays),
+    holdDays,
+  };
+}
