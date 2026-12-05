@@ -3,15 +3,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
-import { useState } from "react";
+import { Icon } from "./icon";
+import { useState, type ReactNode } from "react";
 import { Dialog, usePhoenixAccount } from "./shared";
-export function Header() {
+export function TerminalShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { wallet, disconnect, connecting } = useWallet();
   const { setVisible } = useWalletModal();
   const { authority, account, error } = usePhoenixAccount();
   const [menu, setMenu] = useState(false);
-  if (path === "/dev") return null;
+  if (path === "/dev") return children;
   const status = error
     ? "Account unavailable"
     : !account
@@ -22,8 +23,8 @@ export function Header() {
           ? "Phoenix active"
           : "Trading unavailable";
   return (
-    <header>
-      <div className="wrap">
+    <div className="pw-shell">
+      <aside className="site-rail">
         <Link className="brand" href="/">
           <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
             <path
@@ -34,42 +35,36 @@ export function Header() {
           Pairwright
         </Link>
         <nav aria-label="Main">
-          {[
-            ["/", "Trade"],
-            ["/carry", "Carry"],
-            ["/replay", "Replay"],
-            ["/positions", "Positions"],
-          ].map(([href, title]) => (
+          {(
+            [
+              ["/", "Trade", "trade"],
+              ["/carry", "Carry", "layers"],
+              ["/replay", "Replay", "history"],
+              ["/positions", "Positions", "portfolio"],
+            ] as const
+          ).map(([href, title, icon]) => (
             <Link
               key={href}
               href={href}
-              className={path === href ? "active" : ""}
-              aria-current={path === href ? "page" : undefined}
+              aria-current={href === path ? "page" : undefined}
             >
+              <Icon name={icon} />
               {title}
             </Link>
           ))}
         </nav>
-        <div className="account">
-          <span className="network">
+        <div className="rail-account">
+          <span className="rail-network">
             <i className="dot" />
-            Solana mainnet{authority && " · " + status}
+            Solana mainnet
           </span>
+          {authority && <span className="rail-status">{status}</span>}
           <button
             className="wallet"
             disabled={connecting}
             onClick={() => (authority ? setMenu(true) : setVisible(true))}
           >
-            <svg
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden="true"
-            >
-              <rect x="2" y="5" width="16" height="11" rx="2" />
-              <path d="m3 5 11-3v3m0 5h4" />
-            </svg>
+            <Icon name="wallet" />
             {authority
               ? authority.slice(0, 4) + "…" + authority.slice(-4)
               : connecting
@@ -77,7 +72,8 @@ export function Header() {
                 : "Connect wallet"}
           </button>
         </div>
-      </div>
+      </aside>
+      <div className="site-content">{children}</div>
       {menu && (
         <Dialog
           title={wallet?.adapter.name ?? "Wallet"}
@@ -96,6 +92,6 @@ export function Header() {
           </button>
         </Dialog>
       )}
-    </header>
+    </div>
   );
 }

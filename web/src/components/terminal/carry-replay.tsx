@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { replayHours, replayPosition, replaySources } from "@/lib/carry-replay";
 import { quoteSwap, USDC_MINT } from "@/lib/jupiter";
@@ -8,52 +8,13 @@ import { getJson } from "@/lib/phoenix/client";
 import { buybackCost } from "@/lib/carry-risk";
 import { getMark } from "@/lib/phoenix/markets";
 import { DEFAULT_SLIPPAGE } from "@/lib/phoenix/pair";
+import { Icon } from "./icon";
+import { ReplayChart, type ReplayMode } from "./replay-chart";
 import { Row, usd } from "./shared";
 
 const date = (sec: number) =>
   new Date(sec * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 type Point = ReturnType<typeof replayPosition>[number];
-
-function PerformanceChart({ rows, index }: { rows: Point[]; index: number }) {
-  const values = rows.flatMap((r) => [r.spotPnl, r.pnl, 0]);
-  const min = Math.min(...values),
-    max = Math.max(...values);
-  const x = (i: number) => 4 + (i / (rows.length - 1)) * 592;
-  const y = (v: number) => 145 - ((v - min) / (max - min || 1)) * 135;
-  const line = (field: "spotPnl" | "pnl") =>
-    rows.map((r, i) => x(i) + "," + y(r[field])).join(" ");
-  return (
-    <svg
-      viewBox="0 0 600 155"
-      className="replay-chart"
-      role="img"
-      aria-label="Seven-day estimated exit P&L for holding JitoSOL and hedged JitoSOL"
-    >
-      <line x1="0" x2="600" y1={y(0)} y2={y(0)} stroke="var(--line)" />
-      <polyline
-        points={line("spotPnl")}
-        stroke="var(--blue)"
-        fill="none"
-        strokeWidth="2"
-      />
-      <polyline
-        points={line("pnl")}
-        stroke="var(--long)"
-        fill="none"
-        strokeWidth="2.5"
-      />
-      <line
-        x1={x(index)}
-        x2={x(index)}
-        y1="2"
-        y2="150"
-        stroke="var(--muted)"
-        strokeDasharray="3 4"
-      />
-      <circle cx={x(index)} cy={y(rows[index].pnl)} r="4" fill="var(--long)" />
-    </svg>
-  );
-}
 
 function LiveExit({ row }: { row: Point }) {
   const [result, setResult] = useState("");
@@ -128,97 +89,273 @@ export function CarryReplay() {
         : best,
     24,
   );
+  const [mode, setMode] = useState<ReplayMode>("margin");
+  const timeline = useRef<HTMLInputElement>(null);
+  const recovery =
+    breach < 0
+      ? -1
+      : rows.findIndex((r, i) => i > breach && r.margin >= threshold);
+  const end = rows.length - 1;
+  const events = [
+    { hour: 0, name: "Hedge opened", icon: "entry" },
+    { hour: breach, name: "First margin alert", icon: "alert" },
+    { hour: recovery, name: "Margin recovered", icon: "settled" },
+    { hour: biggest, name: "Largest 24h move", icon: "activity" },
+    { hour: end, name: "Week closed", icon: "flag" },
+  ] as const;
+  const below = row.margin < threshold;
+  const delta = row.pnl - row.spotPnl;
+  const stamp = (i: number) =>
+    new Date(rows[i].time * 1000).toLocaleString("en-GB", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "UTC",
+    });
+  function inspect(i: number) {
+    setHour(i);
+    setMode(i === biggest ? "pnl" : "margin");
+    timeline.current?.focus({ preventScroll: true });
+    timeline.current?.closest("section")?.scrollIntoView({ block: "nearest" });
+  }
   return (
     <main className="wrap workspace replay-page">
-      <div className="top">
-        <h1>JitoSOL hedge replay</h1>
-        <span className="feed">7 DAYS · PAPER</span>
-      </div>
-      <p className="intro">
-        See how a SOL short changed the outcome of holding JitoSOL through a
-        recorded week. Scrub the trade or jump to the first margin alert.
-      </p>
-      <div className="replay-grid">
-        <section className="panel replay-panel">
-          <label className="budget">
-            Starting capital (USD){" "}
-            <input
-              type="number"
-              value={budget}
-              min="10"
-              max="100000"
-              onChange={(e) => setBudget(e.target.value)}
-            />
+      <div className="top replay-top">
+        <div className="replay-heading">
+          <h1>JitoSOL hedge replay</h1>
+          <span className="recorded">
+            <i className="dot" />
+            Recorded week
+          </span>
+        </div>
+        <div className="replay-tools">
+          <label>
+            Paper capital{" "}
+            <span className="capital-input">
+              ${" "}
+              <input
+                type="number"
+                aria-label="Starting capital (USD)"
+                min="10"
+                max="100000"
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+              />
+            </span>
           </label>
-          {!valid ? (
-            <p role="status">Enter $10 to $100,000.</p>
-          ) : (
-            <>
-              <div className="replay-totals">
+          <button
+            className="btn silver"
+            disabled={!valid || breach < 0}
+            onClick={() => inspect(breach)}
+          >
+            <Icon name="history" /> Inspect alert
+          </button>
+        </div>
+      </div>
+      {!valid ? (
+        <p className="notice" role="status">
+          Enter $10 to $100,000.
+        </p>
+      ) : (
+        <>
+          <section
+            className="replay-metrics"
+            aria-label="Paper position summary"
+          >
+            <article className="panel metric-tile leading" data-low={below}>
+              <h2>Modeled free margin</h2>
+              <strong>{usd(row.margin)}</strong>
+              <div className="meter-row">
+                <span className="margin-meter" aria-hidden="true">
+                  <i
+                    style={{
+                      width:
+                        Math.max(
+                          0,
+                          (100 * row.margin) /
+                            Math.max(...rows.map((r) => r.margin)),
+                        ) + "%",
+                    }}
+                  />
+                </span>
+                <span className="margin-status">
+                  {below ? "Below" : "Above"} {usd(threshold)}
+                </span>
+              </div>
+            </article>
+            {[
+              ["Estimated exit P&L", usd(row.pnl), "After modeled costs"],
+              ["Hold JitoSOL P&L", usd(row.spotPnl), "Same spot allocation"],
+              ["Short price P&L", usd(row.shortPnl), "SOL perpetual"],
+              ["Net funding", usd(row.funding), "Hourly settlements"],
+            ].map(([name, value, note]) => (
+              <article key={name} className="panel metric-tile">
+                <h2>{name}</h2>
+                <strong>{value}</strong>
+                <small>{note}</small>
+              </article>
+            ))}
+          </section>
+          <div className="replay-grid">
+            <section className="panel replay-panel">
+              <div className="chart-heading">
                 <div>
-                  <span className="k">Hedged exit P&L</span>
-                  <strong className="long">{usd(row.pnl)}</strong>
+                  <h2>
+                    {mode === "margin"
+                      ? "Free margin · USD"
+                      : "Hedged exit P&L · USD"}
+                  </h2>
+                  <strong className="replay-value">
+                    {usd(mode === "margin" ? row.margin : row.pnl)}
+                  </strong>
                 </div>
-                <div>
-                  <span className="k">Hold JitoSOL P&L</span>
-                  <strong className="blue">{usd(row.spotPnl)}</strong>
+                <div
+                  className="chart-mode"
+                  role="group"
+                  aria-label="Chart metric"
+                >
+                  {(["margin", "pnl"] as const).map((m) => (
+                    <button
+                      key={m}
+                      aria-pressed={mode === m}
+                      onClick={() => setMode(m)}
+                    >
+                      {m === "margin" ? "Margin" : "P&L"}
+                    </button>
+                  ))}
                 </div>
               </div>
-              <PerformanceChart rows={rows} index={hour} />
-              <div className="between muted">
-                <small>{date(rows[0].time).slice(0, 10)}</small>
-                <small>{date(rows[168].time).slice(0, 10)}</small>
+              <ReplayChart
+                rows={rows}
+                hour={hour}
+                mode={mode}
+                threshold={threshold}
+              />
+              <div className="chart-key">
+                {mode === "margin" ? (
+                  <>
+                    <span>Daily closes · selected bar shows hour {hour}</span>
+                    <span className="threshold-key">
+                      {usd(threshold)} alert
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="hedged-key">Hedged exit</span>
+                    <span className="hold-key">Hold JitoSOL</span>
+                  </>
+                )}
               </div>
               <label className="scrub">
-                Hour {hour} of 168 · {date(row.time)}
+                <span>
+                  Hour {hour} of {end}
+                </span>
+                <span>{stamp(hour)} UTC</span>
                 <input
+                  ref={timeline}
+                  className="form-range"
                   type="range"
-                  min={0}
-                  max={168}
+                  min="0"
+                  max={end}
                   value={hour}
+                  aria-label="Replay hour"
+                  aria-valuetext={"Hour " + hour + ", " + date(row.time)}
                   onChange={(e) => setHour(Number(e.target.value))}
                 />
               </label>
-              <div className="jump">
-                <button className="outline" onClick={() => setHour(biggest)}>
-                  Largest 24h move
-                </button>
-                {breach >= 0 && (
-                  <button className="outline" onClick={() => setHour(breach)}>
-                    First margin alert
-                  </button>
-                )}
+            </section>
+            <section className="panel replay-panel exit-summary">
+              <h2>Exit calculation</h2>
+              <strong className="replay-value">{usd(row.pnl)}</strong>
+              <dl className="exit-parts">
+                <Row label="Spot after costs">{usd(row.spotPnl)}</Row>
+                <Row label="Short price P&L">{usd(row.shortPnl)}</Row>
+                <Row label="Funding">{usd(row.funding, true)}</Row>
+                <Row label="Perp fees">{usd(-row.fees, true)}</Row>
+              </dl>
+              <div className="comparison">
+                Hedge vs. holding{" "}
+                <strong className={delta >= 0 ? "long" : "short"}>
+                  {delta > 0 ? "+" : ""}
+                  {usd(delta)}
+                </strong>
               </div>
-            </>
-          )}
-        </section>
-        {valid && (
-          <section className="panel replay-panel">
-            <h2>Position at hour {hour}</h2>
-            <dl className="details">
-              <Row label="JitoSOL close">{usd(row.spot)}</Row>
-              <Row label="SOL perp mark">{usd(row.perp)}</Row>
-              <Row label="Spot P&L after modeled costs">{usd(row.spotPnl)}</Row>
-              <Row label="Short price P&L">{usd(row.shortPnl)}</Row>
-              <Row label="Funding on the paper short">
-                {usd(row.funding, true)}
-              </Row>
-              <Row label="Perp entry + exit fees">{usd(row.fees, true)}</Row>
-              <Row label="Modeled free margin">{usd(row.margin)}</Row>
-            </dl>
-            <p className={row.margin < threshold ? "notice" : "accountnote"}>
-              {row.margin < threshold
-                ? "Margin alert · "
-                : "Above margin threshold · "}
-              {usd(threshold)} threshold
-            </p>
+              <p className="accountnote">
+                Both start with {usd(capital * 0.8)} in spot and{" "}
+                {usd(capital * 0.2)} in cash.
+              </p>
+            </section>
+          </div>
+          <section className="replay-events" aria-label="Replay events">
+            <div className="between">
+              <h2>Replay events</h2>
+              <small>JitoSOL / SOL</small>
+            </div>
+            <div className="event-table">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Event</th>
+                    <th>Time (UTC)</th>
+                    <th>Free margin</th>
+                    <th className="event-threshold">Threshold</th>
+                    <th aria-label="Inspect event" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {events
+                    .filter((e) => e.hour >= 0)
+                    .sort((a, b) => a.hour - b.hour)
+                    .map((e) => (
+                      <tr key={e.name} data-selected={hour === e.hour}>
+                        <td>
+                          <span className="event-name">
+                            <span
+                              className="event-icon"
+                              data-low={e.hour === breach}
+                            >
+                              <Icon name={e.icon} />
+                            </span>
+                            {e.name}
+                          </span>
+                        </td>
+                        <td>{stamp(e.hour)}</td>
+                        <td>{usd(rows[e.hour].margin)}</td>
+                        <td className="event-threshold">
+                          {rows[e.hour].margin < threshold ? "Below" : "Above"}{" "}
+                          {usd(threshold)}
+                        </td>
+                        <td>
+                          <button
+                            className="btn silver event-jump"
+                            aria-label={"Inspect " + e.name.toLowerCase()}
+                            onClick={() => inspect(e.hour)}
+                          >
+                            <Icon name="launch" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section className="panel replay-live">
+            <div>
+              <h2>Quote this position live</h2>
+              <p className="accountnote">
+                Replay marks at hour {hour} · JitoSOL {usd(row.spot)} · SOL perp{" "}
+                {usd(row.perp)}
+              </p>
+            </div>
             <LiveExit key={capital} row={row} />
             <Link className="all" href="/carry">
-              Open carry ticket →
+              Open carry ticket <Icon name="next" />
             </Link>
           </section>
-        )}
-      </div>
+        </>
+      )}
       <details className="panel replay-panel replay-method">
         <summary>Prices, funding and assumptions</summary>
         <p>
@@ -240,8 +377,8 @@ export function CarryReplay() {
           margin and credits short P&L at face value. Historical depth, network
           fees and other account positions are excluded.
         </p>
-        <a href={replaySources.spot}>Kraken spot candles ↗</a> ·{" "}
-        <a href={replaySources.perp}>Phoenix settlements ↗</a>
+        <a href={replaySources.spot}>Kraken spot candles <Icon name="external" /></a> ·{" "}
+        <a href={replaySources.perp}>Phoenix settlements <Icon name="external" /></a>
       </details>
     </main>
   );

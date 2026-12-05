@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "./icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AreaSeries,
@@ -78,14 +79,14 @@ function Plot({ samples, cadence }: { samples: Sample[]; cadence: number }) {
       width: el.clientWidth,
       height: el.clientHeight,
       layout: {
-        background: { type: ColorType.Solid, color: "#11171e" },
-        textColor: "#a2aebd",
+        background: { type: ColorType.Solid, color: "#131416" },
+        textColor: "#a8a7b1",
         fontSize: 11,
       },
       rightPriceScale: { borderVisible: false },
       grid: {
         vertLines: { visible: false },
-        horzLines: { color: "#2b3541", style: LineStyle.Dashed },
+        horzLines: { color: "#292a2d", style: LineStyle.Dashed },
       },
       timeScale: {
         borderVisible: false,
@@ -110,10 +111,10 @@ function Plot({ samples, cadence }: { samples: Sample[]; cadence: number }) {
     segments.forEach((segment, i) => {
       const last = i === segments.length - 1;
       const series = chart.addSeries(AreaSeries, {
-        lineColor: "#98bdff",
+        lineColor: "#44e760",
         lineWidth: 2,
-        topColor: "rgba(152,189,255,.09)",
-        bottomColor: "rgba(152,189,255,.02)",
+        topColor: "rgba(68,231,96,.09)",
+        bottomColor: "rgba(68,231,96,.02)",
         lastValueVisible: last,
         priceLineVisible: last,
         pointMarkersVisible: segment.length === 1,
@@ -255,7 +256,7 @@ export function RatioPanel({
             <div className="chartplot chartempty">
               <div>
                 <span className="emptyglyph" aria-hidden="true">
-                  ∿
+                  <Icon name="chart" />
                 </span>
                 <strong>
                   {history.loading
@@ -278,7 +279,7 @@ export function RatioPanel({
             target="_blank"
             rel="noreferrer"
           >
-            Charts by TradingView ↗
+            Charts by TradingView <Icon name="external" />
           </a>
         </div>
       </div>

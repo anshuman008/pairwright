@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "./icon";
 import {
   createContext,
   useContext,
@@ -27,6 +28,7 @@ import {
   accountIssue,
   afterHours,
   AtomicJoin,
+  SideLabel,
   Dialog,
   pairName,
   Row,
@@ -323,7 +325,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Check status ↗
+                  Check status <Icon name="external" />
                 </a>
               </div>
             ))}
@@ -331,7 +333,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       )}
       {intent && !visible && (
         <button className="pendingbar" onClick={() => setVisible(true)}>
-          {title} · View transaction →
+          {title} · View transaction <Icon name="next" />
         </button>
       )}
       {intent && visible && (
@@ -344,15 +346,8 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
                   <div key={l.symbol} className="reviewleg">
                     <div className="between">
                       <strong>{l.symbol}</strong>
-                      <span className={l.side}>
-                        {closing
-                          ? l.side === "long"
-                            ? "Sell to close"
-                            : "Buy to close"
-                          : l.side === "long"
-                            ? "↗ Buy long"
-                            : "↘ Sell short"}
-                      </span>
+                      {closing ? <span className={l.side}>{l.side === "long" ? "Sell to close" : "Buy to close"}</span>
+                        : <SideLabel side={l.side}>{l.side === "long" ? "Buy long" : "Sell short"}</SideLabel>}
                     </div>
                     <dl className="details">
                       <Row label="Base size">
@@ -387,7 +382,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
                 {issue && <p className="notice">{issue}</p>}
                 <button className="cta" disabled={!!issue} onClick={submit}>
                   {verb} pair in {wallet?.adapter.name ?? "wallet"}{" "}
-                  <span>→</span>
+                  <Icon name="next" />
                 </button>
                 <button className="secondary" onClick={dismiss}>
                   Back to {closing ? "positions" : "edit"}
@@ -422,12 +417,12 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    View on Solscan ↗
+                    View on Solscan <Icon name="external" />
                   </a>
                 )}
                 {state.stage === "confirmed" && (
                   <Link className="cta" href="/positions" onClick={dismiss}>
-                    View positions →
+                    View positions <Icon name="next" />
                   </Link>
                 )}
                 {state.stage === "failed" && !uncertain && (
@@ -438,7 +433,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
                       dismiss();
                     }}
                   >
-                    {protectedFill ? "Refresh quote" : "Review again"} →
+                    {protectedFill ? "Refresh quote" : "Review again"} <Icon name="next" />
                   </button>
                 )}
               </>

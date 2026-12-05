@@ -1,4 +1,7 @@
 "use client";
+import { Icon } from "./icon";
+import { Info } from "lucide-react";
+import type { ReactNode } from "react";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useFunding, useMarkets, usePairs } from "@/hooks/use-phoenix";
@@ -45,6 +48,24 @@ function subscribeDraft(notify: () => void) {
   window.addEventListener(draftEvent, notify);
   return () => window.removeEventListener(draftEvent, notify);
 }
+function TicketEstimate({ label, description, children }: {
+  label: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="ticket-estimate">
+      <dt>
+        <details>
+          <summary>{label}<Info size={13} strokeWidth={1.5} aria-hidden="true" /></summary>
+          <p>{description}</p>
+        </details>
+      </dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
 export function Trade() {
   const snapshot = useSyncExternalStore(
     subscribeDraft,
@@ -151,8 +172,8 @@ export function Trade() {
           marks={marks}
           fresh={fresh}
         />
-        <aside className="ticket panel" ref={ticket} tabIndex={-1}>
-          <div className="between">
+        <aside className="ticket panel pair-ticket" ref={ticket} tabIndex={-1}>
+          <div className="between ticket-heading">
             <h2 className="sectiontitle">Order ticket</h2>
             <span className="count">
               {legs.length} / {MAX_LEGS} legs
@@ -184,7 +205,7 @@ export function Trade() {
                       setPicker({ side: l.side, replace: l.symbol })
                     }
                   >
-                    {l.symbol} <small>⌄</small>
+                    {l.symbol} <Icon name="down" />
                   </button>
                   <label className="notion">
                     <input
@@ -231,29 +252,31 @@ export function Trade() {
               disabled={legs.length >= MAX_LEGS}
               onClick={() => setPicker({ side: "long" })}
             >
-              {legs.length >= MAX_LEGS ? "4-leg limit" : "＋ Add leg"}
+              {legs.length >= MAX_LEGS ? "4-leg limit" : <><Icon name="add" /> Add leg</>}
             </button>
             <span className="slip">Slippage / leg &nbsp;{slippage}</span>
           </div>
           <AtomicJoin legs={legs} />
-          <dl className="details">
-            <Row label="Gross notional">{usd(gross)}</Row>
-            <Row label="Est. opening fees">{usd(fees)}</Row>
-            <Row label="Est. initial margin">{usd(margin)}</Row>
-            <Row label="Est. net funding / day">
+          <dl className="ticket-estimates" aria-label="Order estimates">
+            <TicketEstimate label="Gross notional" description="The sum of the entered dollar amounts across all legs.">
+              {usd(gross)}
+            </TicketEstimate>
+            <TicketEstimate label="Est. opening fees" description="The combined Phoenix taker fees for opening all legs at their quoted sizes.">
+              {usd(fees)}
+            </TicketEstimate>
+            <TicketEstimate label="Est. initial margin" description="The collateral required to open all legs at their quoted sizes, before fees.">
+              {usd(margin)}
+            </TicketEstimate>
+            <TicketEstimate label="Est. net funding / day" description="Estimated daily funding across the pair at current rates. Positive means you receive funding. Negative means you pay it.">
               {Number.isFinite(carry) ? (
-                <span className={carry >= 0 ? "long" : "short"}>
-                  {carry > 0 ? "+" : ""}
-                  {usd(carry, Math.abs(carry) < 0.01)}
+                <span className={carry > 0 ? "funding-credit" : carry < 0 ? "funding-debit" : undefined}>
+                  {carry > 0 ? "+" : ""}{usd(carry, Math.abs(carry) < 0.01)}
                 </span>
-              ) : (
-                <span className="muted">Unavailable</span>
-              )}
-            </Row>
-            <div className="funds">
-              <dt>Free collateral</dt>
-              <dd>{usd(account?.withdrawableUsd)}</dd>
-            </div>
+              ) : <span className="estimate-unavailable">Unavailable</span>}
+            </TicketEstimate>
+          </dl>
+          <dl className="ticket-collateral">
+            <Row label="Free collateral">{usd(account?.withdrawableUsd)}</Row>
           </dl>
           {catalog.error && (
             <p className="notice">
@@ -271,7 +294,7 @@ export function Trade() {
                 target="_blank"
                 rel="noreferrer"
               >
-                Activate on Phoenix ↗
+                Activate on Phoenix <Icon name="external" />
               </a>
               <button className="secondary" onClick={refresh}>
                 Check activation
@@ -279,7 +302,7 @@ export function Trade() {
             </>
           ) : user.error && authority ? (
             <button className="cta" onClick={refresh}>
-              Retry account lookup →
+              Retry account lookup <Icon name="next" />
             </button>
           ) : (
             <button
@@ -291,7 +314,7 @@ export function Trade() {
                   review({ authority, legs: resolved });
               }}
             >
-              {authority ? "Review pair" : "Connect wallet"} <span>→</span>
+              {authority ? "Review pair" : "Connect wallet"} <Icon name="next" />
             </button>
           )}
         </aside>

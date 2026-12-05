@@ -1,0 +1,14 @@
+// Limit Bootstrap to the controls used by the replay. Its reboot and layout rules
+// would otherwise restyle Phoenix tickets and wallet-adapter dialogs.
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";
+@layer replay-controls {
+  .replay-page {
+    @import "bootstrap/scss/buttons";
+    @import "bootstrap/scss/forms/form-range";
+    @import "bootstrap/scss/tables";
+  }
+}

@@ -24,13 +24,13 @@ function FundingPlot({ days }: { days: [string, number, number][] }) {
       width: element.clientWidth,
       height: element.clientHeight,
       layout: {
-        background: { type: ColorType.Solid, color: "#11171e" },
-        textColor: "#a2aebd",
+        background: { type: ColorType.Solid, color: "transparent" },
+        textColor: "#a8a7b1",
         fontSize: 11,
       },
       grid: {
         vertLines: { visible: false },
-        horzLines: { color: "#2b3541", style: LineStyle.Dashed },
+        horzLines: { color: "#292a2d", style: LineStyle.Dashed },
       },
       rightPriceScale: { borderVisible: false },
       timeScale: { borderVisible: false, minBarSpacing: 0.5 },
@@ -55,7 +55,7 @@ function FundingPlot({ days }: { days: [string, number, number][] }) {
       const time = t as UTCTimestamp;
       bars.push(
         row
-          ? { time, value: row[1], color: row[1] >= 0 ? "#79dfb0" : "#ff9d9f" }
+          ? { time, value: row[1], color: row[1] >= 0 ? "#69dc80" : "#fa93a1" }
           : { time },
       );
     }
@@ -117,8 +117,7 @@ export function CarryHistory({ symbol }: { symbol: string }) {
               {days[days.length - 1][0]} UTC
             </p>
             <p className="accountnote">
-              Blank dates have no observations. Each observed day counts
-              equally.
+              Missing dates are excluded from both averages.
             </p>
           </>
         ) : (

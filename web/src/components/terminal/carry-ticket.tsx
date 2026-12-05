@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "./icon";
 import { useEffect, useState } from "react";
 import { useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
@@ -13,6 +14,7 @@ import {
   AtomicJoin,
   PhoenixLink,
   Row,
+  SideLabel,
   usd,
   usePhoenixAccount,
   useQuotes,
@@ -164,9 +166,9 @@ export function CarryTicket({
       issue = "Margin and the opening fee exceed your budget after reserving 10% of free Phoenix collateral.";
   }
   return (
-    <section className="panel ticket">
+    <section className="panel ticket carry-ticket">
       <h2 className="sectiontitle">Open carry</h2>
-      <div className="leg">
+      <div className="carry-size-field">
         <label htmlFor="carry-size" className="k">
           Spot purchase amount
         </label>
@@ -180,14 +182,14 @@ export function CarryTicket({
                 setAmount(e.target.value);
             }}
           />
-          <small>USD</small>
+          <small>USDC</small>
         </div>
       </div>
       <dl className="details">
-        <Row label="↗ Buy spot">
+        <Row label={<SideLabel side="long">Buy spot</SideLabel>}>
           {spot ? spotUnits(spot.outAmount, asset) : "—"} {asset.label}
         </Row>
-        <Row label="↘ Short perp">
+        <Row label={<SideLabel side="short">Short perp</SideLabel>}>
           {quantity(units)} {asset.perp}
         </Row>
         <Row label="Phoenix taker fee">{usd(fee, true)}</Row>
@@ -215,16 +217,16 @@ export function CarryTicket({
       </p>
       <AtomicJoin legs={[{ side: "long" }, { side: "short" }]} />
       {afterHours(market) && <p className="notice">{afterHours(market)}</p>}
-      <p className="accountnote">
-        {authority ? issue : "Connect a wallet to review this carry."}{" "}
+      {authority && issue && <p className="accountnote">
+        {issue}{" "}
         {account?.state === "uninitialized" && <PhoenixLink />}
-      </p>
+      </p>}
       <button
         className="cta"
         disabled={!!authority && !!issue}
         onClick={() => (authority ? setReview(true) : setVisible(true))}
       >
-        {authority ? "Review carry" : "Connect wallet"} <span>→</span>
+        {authority ? "Review carry" : "Connect wallet"} <Icon name="next" />
       </button>
       {review && (
         <CarryReview
