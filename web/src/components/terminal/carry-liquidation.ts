@@ -32,13 +32,16 @@ export function openingLiquidation(
   });
   const distance = health.liquidationDistance;
   if (distance == null || !Number.isFinite(distance)) return null;
-  const blocked = distance < LIQ_DANGER;
+  // Compare price multiples to avoid cancellation at an exact threshold
+  // (1.15 - 1 can round just below 0.15).
+  const multiple = 1 + distance;
+  const blocked = multiple < 1 + LIQ_DANGER;
   return {
     label: (health.maintenanceRatioSource === "assumed" ? "approx. " : "") +
       (distance * 100).toLocaleString("en-US", { maximumFractionDigits: 2 }) + "%",
     blocked,
     message: blocked
       ? "Liquidation distance is below 15%. Reduce the short size or add Phoenix collateral before opening."
-      : distance < LIQ_SAFE ? "Liquidation distance is below the 30% buffer." : "",
+      : multiple < 1 + LIQ_SAFE ? "Liquidation distance is below the 30% buffer." : "",
   };
 }
