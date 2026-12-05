@@ -19,6 +19,11 @@ import type { MarketInfo } from "./markets";
 export type Side = "long" | "short";
 export const MAX_LEGS = 4;
 export const DEFAULT_SLIPPAGE = 0.01;
+/** Reserve ten percent of free collateral when screening new positions. */
+export function openingBudget(freeCollateral: number) {
+  return freeCollateral * 0.9;
+}
+
 const COMPUTE_UNITS_PER_LEG = 300_000;
 const PRIORITY_MICRO_LAMPORTS = 50_000;
 /** Instructions placed before the legs (CU limit + CU price). */
