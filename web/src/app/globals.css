@@ -479,20 +479,25 @@ nav .active {
   gap: 5px;
 }
 .coin {
-  width: 25px;
-  height: 25px;
-  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
   place-items: center;
-  font: 700 12px var(--mono);
-  border: 1px solid #3e4144;
-  border-radius: 6px;
-  background: #292a2d;
-  color: #d7d7d9;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #27282c;
+  color: #eeeef0;
+  font: 600 10px/1 var(--mono);
 }
-.coin.alt {
-  border-style: dashed;
-  background: transparent;
-}
+.coin img, .coin .brand-mark { width: 76%; height: 76%; object-fit: contain; }
+.coin[data-symbol="AAPL"], .coin[data-symbol="ANT"], .coin[data-symbol="GOOGL"] { background: #ecebed; }
+.coin > * { grid-area: 1 / 1; }
+.coin img[data-loaded="false"] { opacity: 0; }
+.coin[data-symbol="AMZN"] { background: #ff9900; }
+.coin[data-symbol="BTC"] { background: #35291f; }
+.coin[data-symbol="ETH"] { background: #2b2a3c; }
+.coin[data-symbol="BNB"] { background: #302c20; }
 .card h3 {
   font: 600 14px var(--mono);
   letter-spacing: -0.5px;
@@ -714,8 +719,7 @@ a:hover,
 .charthead h2 {
   font-weight: 680;
 }
-.chip,
-.filters button {
+.chip {
   text-transform: capitalize;
 }
 .between {
@@ -749,16 +753,8 @@ a:hover,
   background: transparent;
   outline: none;
 }
-.notion:focus-within,
-.search:focus-within {
+.notion:focus-within {
   border-color: var(--blue);
-}
-.coin {
-  border-radius: 6px;
-  background-color: #292a2d;
-  background-size: contain;
-  background-position: center;
-  background-repeat: no-repeat;
 }
 .card {
   color: var(--text);
@@ -953,68 +949,7 @@ body:has(dialog[open]) {
   display: flex;
   gap: 16px;
 }
-.filters,
-.switcher {
-  display: flex;
-  gap: 5px;
-  margin: 10px 0;
-  flex-wrap: wrap;
-}
-.filters button,
-.switcher button {
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 4px 8px;
-  font-size: 12px;
-}
-.filters button[aria-pressed="true"],
-.switcher button[aria-pressed="true"] {
-  background: #2c2d30;
-  border-color: #545559;
-}
-.search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border: 1px solid #393a3d;
-  border-radius: 5px;
-  background: var(--bg);
-  padding: 8px 12px;
-}
-.search span {
-  font-size: 21px;
-  color: var(--muted);
-}
-.search input {
-  flex: 1;
-  min-width: 0;
-  outline: none;
-}
-.marketrow {
-  align-items: center;
-  gap: 12px;
-  border-bottom: 1px solid var(--line);
-  padding: 10px 0;
-}
-.marketrow:not(:disabled):hover,
-.galleryrow:not(:disabled):hover {
-  background: var(--inset);
-}
-.marketrow small {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-}
-.marketquote {
-  margin-left: auto;
-  text-align: right;
-  font: 12px var(--mono);
-}
-.pagination {
-  margin-top: 16px;
-  font-size: 12px;
-  color: var(--muted);
-}
+.galleryrow:not(:disabled):hover { background: var(--inset); }
 .pendingbar {
   position: fixed;
   bottom: 16px;

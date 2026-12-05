@@ -97,9 +97,9 @@ export function CarryReplay() {
       : rows.findIndex((r, i) => i > breach && r.margin >= threshold);
   const end = rows.length - 1;
   const events = [
-    { hour: 0, name: "Hedge opened", icon: "box-arrow-in-right" },
-    { hour: breach, name: "First margin alert", icon: "exclamation-triangle" },
-    { hour: recovery, name: "Margin recovered", icon: "check2-circle" },
+    { hour: 0, name: "Hedge opened", icon: "entry" },
+    { hour: breach, name: "First margin alert", icon: "alert" },
+    { hour: recovery, name: "Margin recovered", icon: "settled" },
     { hour: biggest, name: "Largest 24h move", icon: "activity" },
     { hour: end, name: "Week closed", icon: "flag" },
   ] as const;
@@ -149,7 +149,7 @@ export function CarryReplay() {
             disabled={!valid || breach < 0}
             onClick={() => inspect(breach)}
           >
-            <Icon name="clock-history" /> Inspect alert
+            <Icon name="history" /> Inspect alert
           </button>
         </div>
       </div>
@@ -332,7 +332,7 @@ export function CarryReplay() {
                             aria-label={"Inspect " + e.name.toLowerCase()}
                             onClick={() => inspect(e.hour)}
                           >
-                            <Icon name="arrow-up-right" />
+                            <Icon name="launch" />
                           </button>
                         </td>
                       </tr>
@@ -351,7 +351,7 @@ export function CarryReplay() {
             </div>
             <LiveExit key={capital} row={row} />
             <Link className="all" href="/carry">
-              Open carry ticket →
+              Open carry ticket <Icon name="next" />
             </Link>
           </section>
         </>
@@ -377,8 +377,8 @@ export function CarryReplay() {
           margin and credits short P&L at face value. Historical depth, network
           fees and other account positions are excluded.
         </p>
-        <a href={replaySources.spot}>Kraken spot candles ↗</a> ·{" "}
-        <a href={replaySources.perp}>Phoenix settlements ↗</a>
+        <a href={replaySources.spot}>Kraken spot candles <Icon name="external" /></a> ·{" "}
+        <a href={replaySources.perp}>Phoenix settlements <Icon name="external" /></a>
       </details>
     </main>
   );

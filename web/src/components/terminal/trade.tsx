@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "./icon";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useFunding, useMarkets, usePairs } from "@/hooks/use-phoenix";
@@ -184,7 +185,7 @@ export function Trade() {
                       setPicker({ side: l.side, replace: l.symbol })
                     }
                   >
-                    {l.symbol} <small>⌄</small>
+                    {l.symbol} <Icon name="down" />
                   </button>
                   <label className="notion">
                     <input
@@ -231,7 +232,7 @@ export function Trade() {
               disabled={legs.length >= MAX_LEGS}
               onClick={() => setPicker({ side: "long" })}
             >
-              {legs.length >= MAX_LEGS ? "4-leg limit" : "＋ Add leg"}
+              {legs.length >= MAX_LEGS ? "4-leg limit" : <><Icon name="add" /> Add leg</>}
             </button>
             <span className="slip">Slippage / leg &nbsp;{slippage}</span>
           </div>
@@ -271,7 +272,7 @@ export function Trade() {
                 target="_blank"
                 rel="noreferrer"
               >
-                Activate on Phoenix ↗
+                Activate on Phoenix <Icon name="external" />
               </a>
               <button className="secondary" onClick={refresh}>
                 Check activation
@@ -279,7 +280,7 @@ export function Trade() {
             </>
           ) : user.error && authority ? (
             <button className="cta" onClick={refresh}>
-              Retry account lookup →
+              Retry account lookup <Icon name="next" />
             </button>
           ) : (
             <button
@@ -291,7 +292,7 @@ export function Trade() {
                   review({ authority, legs: resolved });
               }}
             >
-              {authority ? "Review pair" : "Connect wallet"} <span>→</span>
+              {authority ? "Review pair" : "Connect wallet"} <Icon name="next" />
             </button>
           )}
         </aside>

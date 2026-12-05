@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "./icon";
 import { useCarryPositions } from "@/hooks/use-carry";
 import { CarryPositions } from "./carry-positions";
 import Link from "next/link";
@@ -90,25 +91,7 @@ export function Positions() {
         </div>
         {!pairs.length ? (
           <div className="panel emptyposition">
-            <svg
-              viewBox="0 0 60 44"
-              width="60"
-              height="44"
-              fill="none"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <path d="M2 8h12l14 14h10" stroke="var(--long)" />
-              <path d="M2 36h12l14-14h10" stroke="var(--short)" />
-              <rect
-                x="38"
-                y="15"
-                width="14"
-                height="14"
-                rx="3"
-                stroke="var(--blue)"
-              />
-            </svg>
+            <span className="position-empty-icon"><Icon name="portfolio" /></span>
             <h3>No open pairs on this device.</h3>
             <p>
               {authority
@@ -117,7 +100,7 @@ export function Positions() {
             </p>
             <div className="emptyactions">
               <Link className="cta" href="/">
-                Build a pair →
+                Build a pair <Icon name="next" />
               </Link>
               {!authority && (
                 <button className="outline" onClick={() => setVisible(true)}>
@@ -164,7 +147,7 @@ export function Positions() {
                       review({ authority, pair, legs: closeQuote(pair) })
                     }
                   >
-                    Review close →
+                    Review close <Icon name="next" />
                   </button>
                 </div>
                 <dl className="positionmetrics">
@@ -226,7 +209,7 @@ export function Positions() {
                     rel="noreferrer"
                     href={solscanTx(pair.openSig)}
                   >
-                    Opening transaction ↗
+                    Opening transaction <Icon name="external" />
                   </a>
                 </details>
               </article>

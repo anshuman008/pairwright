@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "./icon";
 import { useEffect, useState } from "react";
 import { useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
@@ -13,6 +14,7 @@ import {
   AtomicJoin,
   PhoenixLink,
   Row,
+  SideLabel,
   usd,
   usePhoenixAccount,
   useQuotes,
@@ -184,10 +186,10 @@ export function CarryTicket({
         </div>
       </div>
       <dl className="details">
-        <Row label="↗ Buy spot">
+        <Row label={<SideLabel side="long">Buy spot</SideLabel>}>
           {spot ? spotUnits(spot.outAmount, asset) : "—"} {asset.label}
         </Row>
-        <Row label="↘ Short perp">
+        <Row label={<SideLabel side="short">Short perp</SideLabel>}>
           {quantity(units)} {asset.perp}
         </Row>
         <Row label="Phoenix taker fee">{usd(fee, true)}</Row>
@@ -224,7 +226,7 @@ export function CarryTicket({
         disabled={!!authority && !!issue}
         onClick={() => (authority ? setReview(true) : setVisible(true))}
       >
-        {authority ? "Review carry" : "Connect wallet"} <span>→</span>
+        {authority ? "Review carry" : "Connect wallet"} <Icon name="next" />
       </button>
       {review && (
         <CarryReview

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "@fontsource-variable/dm-sans/wght.css";
 import "./globals.css";
 import "./shell.css";
+import "./market-picker.css";
 import { Providers } from "@/components/providers";
 import { TerminalShell } from "@/components/terminal/header";
 import { AccountProvider } from "@/components/terminal/shared";

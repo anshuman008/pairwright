@@ -41,6 +41,8 @@ body {
   color: inherit;
 }
 .terminal-icon {
+  display: inline-block;
+  vertical-align: -.18em;
   width: 17px;
   height: 17px;
   flex: none;

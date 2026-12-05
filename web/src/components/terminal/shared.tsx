@@ -8,6 +8,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import Image from "next/image";
+import { Icon } from "./icon";
 import { useAccount, useMarketStats } from "@/hooks/use-phoenix";
 import type { MarketInfo } from "@/lib/phoenix/markets";
 import type { Side } from "@/lib/phoenix/pair";
@@ -109,10 +111,14 @@ export function useQuotes(symbols: string[]) {
 }
 export function Dialog({
   title,
+  className,
+  tools,
   children,
   onDismiss,
 }: {
   title: string;
+  className?: string;
+  tools?: ReactNode;
   children: ReactNode;
   onDismiss: () => void;
 }) {
@@ -130,6 +136,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      className={className}
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();
@@ -152,25 +159,39 @@ export function Dialog({
         <h2 className="sectiontitle" id={id}>
           {title}
         </h2>
+        {tools}
         <button
           aria-label="Dismiss dialog"
           className="iconbtn"
           onClick={onDismiss}
         >
-          ×
+          <Icon name="close" />
         </button>
       </div>
       <div className="dialogbody">{children}</div>
     </dialog>
   );
 }
-export function SideLabel({ side }: { side: Side }) {
+export function SideLabel({
+  side,
+  children,
+}: {
+  side: Side;
+  children?: ReactNode;
+}) {
   return (
     <span className={`tag ${side}`}>
-      {side === "long" ? "↗ Long" : "↘ Short"}
+      <Icon name={side} />
+      {children ?? (side === "long" ? "Long" : "Short")}
     </span>
   );
 }
+const localMarks = new Set(
+  "AAPL AAVE ADA AERO AMZN ANT ARB AVAX BNB BTC CRV DOGE ETH FET FIL GOOGL HYPE JUP LINK LTC META MSFT NEAR NFLX RAY SOL SUI TAO TRX UNI XLM XRP ZEC".split(
+    " ",
+  ),
+);
+
 export function Logo({
   market,
   symbol,
@@ -178,17 +199,31 @@ export function Logo({
   market?: MarketInfo;
   symbol: string;
 }) {
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const uri = market?.logoUri;
   return (
-    <span
-      aria-hidden="true"
-      className="coin"
-      style={
-        market?.logoUri
-          ? { backgroundImage: `url("${encodeURI(market.logoUri)}")` }
-          : undefined
-      }
-    >
-      {!market?.logoUri && symbol.slice(0, 2)}
+    <span className="coin" data-symbol={symbol} aria-hidden="true">
+      {localMarks.has(symbol) ? (
+        <svg className="brand-mark" focusable="false">
+          <use href={`/icons/markets.svg#${symbol}`} />
+        </svg>
+      ) : uri ? (
+        <>
+          {loaded !== uri && <span>{symbol.slice(0, 2)}</span>}
+          <Image
+            unoptimized
+            src={uri}
+            alt=""
+            width={32}
+            height={32}
+            data-loaded={loaded === uri}
+            onLoad={() => setLoaded(uri)}
+            onError={() => setLoaded(null)}
+          />
+        </>
+      ) : (
+        <span>{symbol.slice(0, 2)}</span>
+      )}
     </span>
   );
 }
@@ -247,7 +282,7 @@ export function Row({
   label,
   children,
 }: {
-  label: string;
+  label: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -265,7 +300,7 @@ export function PhoenixLink() {
       rel="noreferrer"
       href="https://phoenix.trade"
     >
-      Open in Phoenix ↗
+      Open in Phoenix <Icon name="external" />
     </a>
   );
 }

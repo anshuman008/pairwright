@@ -70,7 +70,7 @@ export function Carry() {
           href="/replay"
           aria-label="Explore the seven-day JitoSOL replay without a wallet"
         >
-          <Icon name="clock-history" />
+          <Icon name="history" />
           7-day replay
         </Link>
       </div>

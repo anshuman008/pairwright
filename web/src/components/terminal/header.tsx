@@ -37,10 +37,10 @@ export function TerminalShell({ children }: { children: ReactNode }) {
         <nav aria-label="Main">
           {(
             [
-              ["/", "Trade", "arrow-left-right"],
+              ["/", "Trade", "trade"],
               ["/carry", "Carry", "layers"],
-              ["/replay", "Replay", "clock-history"],
-              ["/positions", "Positions", "briefcase"],
+              ["/replay", "Replay", "history"],
+              ["/positions", "Positions", "portfolio"],
             ] as const
           ).map(([href, title, icon]) => (
             <Link
@@ -64,7 +64,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
             disabled={connecting}
             onClick={() => (authority ? setMenu(true) : setVisible(true))}
           >
-            <Icon name="wallet2" />
+            <Icon name="wallet" />
             {authority
               ? authority.slice(0, 4) + "…" + authority.slice(-4)
               : connecting

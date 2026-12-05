@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "./icon";
 import { useEffect, useState } from "react";
 import type { CarryRecord } from "@/lib/carry-store";
 import { usd } from "./shared";
@@ -174,7 +175,7 @@ export function MarginAlert({
         <p className="notice">
           Margin below threshold.{" "}
           <button className="all" onClick={onReview}>
-            Review close →
+            Review close <Icon name="next" />
           </button>
         </p>
       )}

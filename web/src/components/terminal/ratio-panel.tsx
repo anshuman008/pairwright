@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "./icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AreaSeries,
@@ -255,7 +256,7 @@ export function RatioPanel({
             <div className="chartplot chartempty">
               <div>
                 <span className="emptyglyph" aria-hidden="true">
-                  ∿
+                  <Icon name="chart" />
                 </span>
                 <strong>
                   {history.loading
@@ -278,7 +279,7 @@ export function RatioPanel({
             target="_blank"
             rel="noreferrer"
           >
-            Charts by TradingView ↗
+            Charts by TradingView <Icon name="external" />
           </a>
         </div>
       </div>

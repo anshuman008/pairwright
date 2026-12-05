@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "./icon";
 import { useEffect, useRef, useState } from "react";
 import {
   useCarryTrade,
@@ -190,12 +191,12 @@ export function CarryReview({
           target="_blank"
           rel="noreferrer"
         >
-          View transaction on Solscan ↗
+          View transaction on Solscan <Icon name="external" />
         </a>
       )}
       {state.stage === "idle" && !error ? (
         <button className="cta" disabled={!ready} onClick={sign}>
-          Sign to {record ? "close" : "open"} carry <span>→</span>
+          Sign to {record ? "close" : "open"} carry <Icon name="next" />
         </button>
       ) : (
         !busy && (
