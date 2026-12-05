@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
@@ -26,12 +27,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
     <div className="pw-shell">
       <aside className="site-rail">
         <Link className="brand" href="/">
-          <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
-            <path
-              d="M2 22 13 7h9L11 22zm10 3 11-15h8L20 25z"
-              fill="currentColor"
-            />
-          </svg>
+          <Image className="logo" src="/icon.svg" alt="" width={30} height={30} unoptimized />
           Pairwright
         </Link>
         <nav aria-label="Main">

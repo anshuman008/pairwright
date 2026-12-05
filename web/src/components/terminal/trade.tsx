@@ -160,10 +160,10 @@ export function Trade() {
     setPicker(null);
   };
   return (
-    <main className="wrap workspace">
+    <main className="wrap workspace pair-workspace">
       <div className="top">
         <h1>Pair terminal</h1>
-        <span className="feed">PHOENIX PERPS</span>
+        <span className="trade-venue">Phoenix perps <span className="feed-status" data-live={fresh}>{fresh ? "Live marks" : "Awaiting marks"}</span></span>
       </div>
       <div className="layout">
         <RatioPanel
@@ -329,10 +329,6 @@ export function Trade() {
           }}
         />
       </div>
-      <footer>
-        <span>Phoenix perpetuals · Solana mainnet</span>
-        <span>{fresh ? "Live marks" : "Awaiting fresh marks"}</span>
-      </footer>
       {picker && (
         <MarketPicker
           target={picker}

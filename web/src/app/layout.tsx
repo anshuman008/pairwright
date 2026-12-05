@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/dm-sans/standard.css";
+import "@fontsource-variable/geist/index.css";
 import "./globals.css";
 import "./shell.css";
 import "./market-picker.css";

@@ -15,7 +15,7 @@ import {
   type HistoryPoint,
 } from "@/hooks/use-phoenix";
 import type { MarketInfo } from "@/lib/phoenix/markets";
-import { group, ratio, SideLabel, type DraftLeg } from "./shared";
+import { group, Logo, ratio, SideLabel, type DraftLeg } from "./shared";
 
 function observations(legs: DraftLeg[], points: HistoryPoint[]) {
   const aligned = points.filter((p) =>
@@ -79,7 +79,7 @@ function Plot({ samples, cadence }: { samples: Sample[]; cadence: number }) {
       width: el.clientWidth,
       height: el.clientHeight,
       layout: {
-        background: { type: ColorType.Solid, color: "#131416" },
+        background: { type: ColorType.Solid, color: "transparent" },
         textColor: "#a8a7b1",
         fontSize: 11,
       },
@@ -111,10 +111,10 @@ function Plot({ samples, cadence }: { samples: Sample[]; cadence: number }) {
     segments.forEach((segment, i) => {
       const last = i === segments.length - 1;
       const series = chart.addSeries(AreaSeries, {
-        lineColor: "#44e760",
+        lineColor: "#bda5ef",
         lineWidth: 2,
-        topColor: "rgba(68,231,96,.09)",
-        bottomColor: "rgba(68,231,96,.02)",
+        topColor: "rgba(173,139,238,.18)",
+        bottomColor: "rgba(173,139,238,.01)",
         lastValueVisible: last,
         priceLineVisible: last,
         pointMarkersVisible: segment.length === 1,
@@ -193,9 +193,12 @@ export function RatioPanel({
   ];
   const values = samples.map((p) => p.value);
   return (
-    <section className="panel" aria-label="Pair analytics">
+    <section className="panel pair-analytics" aria-label="Pair analytics">
       <div className="charthead">
         <div className="titleline">
+          <span className="pair-emblems" aria-hidden="true">
+            {legs.map(leg => <Logo key={leg.symbol} symbol={leg.symbol} market={markets[leg.symbol]} />)}
+          </span>
           <h2>
             {group(legs, "long")
               .map((l) => l.symbol)
