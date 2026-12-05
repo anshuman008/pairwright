@@ -2,31 +2,13 @@
   --carry-pad: clamp(16px, 1.6vw, 24px);
   padding-bottom: 32px;
 }
-.replay-shortcut {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 6px 12px;
-  font-size: 13px;
-  font-weight: 500;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-}
-.replay-shortcut:hover {
-  background: var(--inset);
-}
-.replay-shortcut .terminal-icon {
-  width: 15px;
-  height: 15px;
-}
+.replay-shortcut { min-height:36px; }
 .carry-picker {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 6px;
-  background: #101113;
+  background: var(--brand-wash);
   border-bottom: 1px solid var(--line);
   border-radius: inherit;
   border-bottom-left-radius: 0;
@@ -46,8 +28,8 @@
   background: #1c1d1f;
 }
 .carry-choice[aria-pressed="true"] {
-  background: #242528;
-  border-color: #38393c;
+  background: var(--brand-selection);
+  border-color: var(--brand-edge);
 }
 .carry-symbol {
   border-radius: 50%;
@@ -163,9 +145,7 @@
 .carry-ticket .cta {
   margin-top: 14px;
 }
-.carry-ticket .join {
-  border: 0;
-}
+
 .carry-history .charthead,
 .carry-history .chartmain,
 .carry-page .ticket {

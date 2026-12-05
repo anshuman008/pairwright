@@ -125,14 +125,14 @@ export function ReplayChart({
                   width={slot * 0.5}
                   height={Math.max(1, Math.abs(y(price) - y(0)))}
                   rx="5"
-                  fill={isSelected ? "#44e760" : `url(#${hatch})`}
+                  fill={isSelected ? "var(--brand-accent)" : `url(#${hatch})`}
                 />
                 <circle
                   cx={center}
                   cy={y(price)}
                   r="3"
                   fill="#111214"
-                  stroke={isSelected ? "#44e760" : "#ceced2"}
+                  stroke={isSelected ? "var(--brand-accent)" : "#ceced2"}
                   strokeWidth="1.4"
                 />
               </>
@@ -164,7 +164,7 @@ export function ReplayChart({
               key={k}
               points={rows.map((r, i) => x(i) + "," + y(r[k])).join(" ")}
               fill="none"
-              stroke={k === "pnl" ? "#44e760" : "#bdbdc5"}
+              stroke={k === "pnl" ? "var(--brand-accent)" : "#bdbdc5"}
               strokeWidth="2"
               strokeDasharray={k === "pnl" ? undefined : "4 4"}
             />
@@ -177,7 +177,7 @@ export function ReplayChart({
             stroke="#85868d"
             strokeDasharray="2 4"
           />
-          <circle cx={activeX} cy={y(value)} r="3.4" fill="#44e760" />
+          <circle cx={activeX} cy={y(value)} r="3.4" fill="var(--brand-accent)" />
         </>
       )}
       <rect

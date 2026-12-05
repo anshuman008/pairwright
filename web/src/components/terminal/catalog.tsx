@@ -122,18 +122,21 @@ export function Ideas({
             disabled={!available(idea)}
             onClick={() => load(idea)}
           >
-            <span className="ident">
-              {[idea[1], idea[2]].map((s) => (
-                <Logo key={s} market={markets[s]} symbol={s} />
+            <span className="pair-emblems" aria-hidden="true">
+              {[idea[1], idea[2]].flatMap(side => side.split(" ")).map(symbol => (
+                <Logo key={symbol} market={markets[symbol]} symbol={symbol} />
               ))}
             </span>
-            <strong>
-              {idea[1]} / {idea[2]}
-            </strong>
-            <span className="cardcopy">{idea[3] || idea[4]}</span>
-            <span className="ideafoot">
-              <span>Load pair</span> <Icon name="launch" />
+            <span className="idea-name">
+              <strong>{idea[0]}</strong>
+              <span>{idea[3] || idea[4]}</span>
             </span>
+            <span className="idea-pair">
+              <span>{idea[1].replaceAll(" ", " + ")}</span>
+              <span className="slash"> / </span>
+              <span>{idea[2].replaceAll(" ", " + ")}</span>
+            </span>
+            <span className="ideafoot"><span>Load pair</span><Icon name="next" /></span>
           </button>
         ))}
       </div>

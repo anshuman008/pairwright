@@ -1,5 +1,6 @@
 "use client";
 import { Icon } from "./icon";
+import { TicketEstimate } from "./ticket-estimate";
 import { useEffect, useState } from "react";
 import { useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
@@ -167,7 +168,7 @@ export function CarryTicket({
   }
   return (
     <section className="panel ticket carry-ticket">
-      <h2 className="sectiontitle">Open carry</h2>
+      <div className="ticket-heading"><h2 className="sectiontitle">Open carry</h2></div>
       <div className="carry-size-field">
         <label htmlFor="carry-size" className="k">
           Spot purchase amount
@@ -192,11 +193,14 @@ export function CarryTicket({
         <Row label={<SideLabel side="short">Short perp</SideLabel>}>
           {quantity(units)} {asset.perp}
         </Row>
-        <Row label="Phoenix taker fee">{usd(fee, true)}</Row>
-        <Row label="Swap price impact">{percent(impact)}</Row>
-        <Row label="Est. entry cost">
+      </dl>
+      <dl className="ticket-estimates" aria-label="Order estimates">
+        <TicketEstimate label="Phoenix taker fee" description="Estimated Phoenix fee for opening the short hedge.">{usd(fee, true)}</TicketEstimate>
+        <TicketEstimate label="Swap price impact" description="Estimated price impact of the quoted spot purchase.">{percent(impact)}</TicketEstimate>
+        <TicketEstimate label="Est. entry cost" description="Estimated swap price impact in dollars plus the Phoenix taker fee.">
           {usd(impact == null ? null : fee + size * impact, true)}
-        </Row>
+        </TicketEstimate>
+        <TicketEstimate label="Est. short margin" description="Estimated Phoenix collateral required to open the short hedge, before fees.">{usd(margin)}</TicketEstimate>
       </dl>
       {spot === null && (
         <p className="accountnote">
@@ -206,7 +210,6 @@ export function CarryTicket({
       <dl className="details funds">
         <Row label="Wallet USDC needed">{usd(size)}</Row>
         <Row label="Wallet USDC available">{usd(balance)}</Row>
-        <Row label="Est. short margin">{usd(margin)}</Row>
         <Row label="Free Phoenix collateral">
           {usd(account?.withdrawableUsd)}
         </Row>

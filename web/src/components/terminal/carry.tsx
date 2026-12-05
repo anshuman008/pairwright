@@ -66,7 +66,7 @@ export function Carry() {
       <div className="top">
         <h1>Cash &amp; carry</h1>
         <Link
-          className="replay-shortcut"
+          className="accent-action replay-shortcut"
           href="/replay"
           aria-label="Explore the seven-day JitoSOL replay without a wallet"
         >

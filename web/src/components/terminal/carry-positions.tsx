@@ -46,7 +46,7 @@ function PositionCard({
             Opened {new Date(record.createdAt).toLocaleDateString()}
           </p>
         </div>
-        <button className="outline" disabled={!!issue} onClick={onClose}>
+        <button className="accent-action" disabled={!!issue} onClick={onClose}>
           Review close
         </button>
       </div>

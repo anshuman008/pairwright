@@ -11,6 +11,7 @@
   "dependencies": {
     "@ellipsis-labs/rise": "^0.13.0",
     "@fontsource-variable/dm-sans": "5.3.0",
+    "@fontsource-variable/geist": "5.3.0",
     "@solana/kit": "8.6.0",
     "@solana/wallet-adapter-base": "^0.9.28",
     "@solana/wallet-adapter-react": "^0.15.40",

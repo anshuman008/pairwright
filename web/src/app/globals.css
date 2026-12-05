@@ -16,6 +16,12 @@
 }
 
 :root {
+  --brand-accent: #c6affb;
+  --brand-tint: #242032;
+  --brand-edge: #ac87ed33;
+  --brand-wash: radial-gradient(ellipse at 0% 0%, #a180e51d, transparent 70%), linear-gradient(110deg, #19161f, #101114);
+  --brand-selection: linear-gradient(110deg, #332a46, #211e28);
+  --figure-font: "Geist Variable", "DM Sans Variable", sans-serif;
   --report-surface: linear-gradient(155deg, #ffffff04, transparent 45%), linear-gradient(180deg, #111315, #101213 48%, #0b0d0f);
   --raised-surface: linear-gradient(140deg, #ffffff06, transparent 48%), linear-gradient(180deg, #1a191c, #151517 80%, #121214);
   --edge-light: inset 0 1px 0 #ffffff09;
