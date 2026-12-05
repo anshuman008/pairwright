@@ -13,7 +13,7 @@ import {
   VersionedTransaction,
 } from "@solana/web3.js";
 import { Buffer } from "buffer";
-import { phoenix } from "./client";
+import { phoenixForOrders } from "./client";
 import type { MarketInfo } from "./markets";
 
 export type Side = "long" | "short";
@@ -114,7 +114,7 @@ export async function marketOrderIx(
   limitPrice: number,
   reduceOnly: boolean,
 ): Promise<TransactionInstruction> {
-  const client = await phoenix();
+  const client = await phoenixForOrders(authority);
   const size = units.toFixed(decimals);
   const orderPacket = await client.orderPackets.buildMarketOrderPacket({
     symbol,
