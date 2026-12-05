@@ -35,11 +35,12 @@ export function carryAssetFor(m: SpotMarket): CarryAsset {
 }
 
 // Jupiter unwraps native SOL, while carry records track SPL token balances.
-export const scannerSupports = (market: SpotMarket) =>
-  market.perp !== "SOL" && market.spotMint !== SOL_MINT;
+export const SCANNER_MARKETS = SPOT_MARKETS.filter(
+  market => market.perp !== "SOL" && market.spotMint !== SOL_MINT,
+);
 
 const assetsById = new Map(
-  [...CARRY_ASSETS, ...SPOT_MARKETS.filter(scannerSupports).map(carryAssetFor)].map(asset => [asset.id, asset]),
+  [...CARRY_ASSETS, ...SCANNER_MARKETS.map(carryAssetFor)].map(asset => [asset.id, asset]),
 );
 
 export function resolveCarryAsset(id: string) {
@@ -61,7 +62,7 @@ export function rankCarry(
 ): ScanRow[] {
   const minLiq = opts.minLiquidityUsd ?? 50_000;
   const minApr = opts.minFundingApr ?? 0;
-  return SPOT_MARKETS.flatMap((market) => {
+  return SCANNER_MARKETS.flatMap((market) => {
     const st = stats[market.perp];
     if (!st || market.listedLiquidityUsd < minLiq) return [];
     const fundingApr = st.fundingDailyRate * 365;

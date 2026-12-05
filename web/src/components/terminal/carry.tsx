@@ -13,6 +13,8 @@ import { useMarkets } from "@/hooks/use-phoenix";
 import { CarryHistory, percent } from "./carry-history";
 import { CarryPositions } from "./carry-positions";
 import { HeldHedgeTicket } from "./held-hedge";
+import { carryAssetFor } from "@/lib/phoenix/carry-scanner";
+import { CarryScanner } from "./carry-scanner";
 import { CarryTicket } from "./carry-ticket";
 import { usd, usePhoenixAccount, useQuotes } from "./shared";
 
@@ -87,11 +89,18 @@ export function Carry() {
           7-day replay
         </Link>
       </div>
+      <CarryScanner onTrade={(market, size) => {
+        setAsset(carryAssetFor(market));
+        setHedgeExisting(false);
+        setAmount(size);
+        requestAnimationFrame(() => document.getElementById("carry-size")?.focus());
+      }} />
       <div className="layout">
         <section
           className="panel carry-overview"
           aria-labelledby="carry-market"
         >
+          <p className="carry-presets-note">Featured presets · For SOL carry, use JitoSOL to earn staking yield.</p>
           <div className="carry-picker" role="group" aria-label="Carry market">
             {CARRY_ASSETS.map((a) => (
               <AssetChoice
@@ -109,7 +118,7 @@ export function Carry() {
             <p className="carry-intro">
               {asset.holdYield
                 ? "Hold JitoSOL for staking yield"
-                : "Hold tokenized S&P 500 exposure"}{" "}
+                : asset.id === "spyx" ? "Hold tokenized S&P 500 exposure" : "Hold " + asset.label}{" "}
               and hedge the spot value with a {asset.perp} short on Phoenix.
             </p>
           </div>
@@ -157,7 +166,7 @@ export function Carry() {
           />
         ) : (
           <CarryTicket
-            key={authority ?? "disconnected"}
+            key={(authority ?? "disconnected") + asset.id}
             asset={asset}
             amount={amount}
             setAmount={setAmount}
