@@ -1,0 +1,765 @@
+{
+ "builtAt": "2026-12-05T15:04:47Z",
+ "markets": [
+  {
+   "perp": "SOL",
+   "assetClass": "crypto",
+   "spotMint": "So11111111111111111111111111111111111111112",
+   "spotSymbol": "SOL",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 689047008,
+   "priceRatioAtBuild": 0.9988
+  },
+  {
+   "perp": "PUMP",
+   "assetClass": "crypto",
+   "spotMint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+   "spotSymbol": "PUMP",
+   "spotDecimals": 6,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 27253487,
+   "priceRatioAtBuild": 0.9982
+  },
+  {
+   "perp": "ETH",
+   "assetClass": "crypto",
+   "spotMint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
+   "spotSymbol": "ETH",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 12763542,
+   "priceRatioAtBuild": 0.9994
+  },
+  {
+   "perp": "RAY",
+   "assetClass": "crypto",
+   "spotMint": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+   "spotSymbol": "RAY",
+   "spotDecimals": 6,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 10571607,
+   "priceRatioAtBuild": 1.0004
+  },
+  {
+   "perp": "kBONK",
+   "assetClass": "crypto",
+   "spotMint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+   "spotSymbol": "Bonk",
+   "spotDecimals": 5,
+   "perpUnitsPerToken": 0.001,
+   "listedLiquidityUsd": 5404334,
+   "priceRatioAtBuild": 0.9988
+  },
+  {
+   "perp": "HYPE",
+   "assetClass": "crypto",
+   "spotMint": "98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g",
+   "spotSymbol": "HYPE",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 4388213,
+   "priceRatioAtBuild": 0.9986
+  },
+  {
+   "perp": "ZEC",
+   "assetClass": "crypto",
+   "spotMint": "A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS",
+   "spotSymbol": "ZEC",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 4151411,
+   "priceRatioAtBuild": 0.9982
+  },
+  {
+   "perp": "FARTCOIN",
+   "assetClass": "crypto",
+   "spotMint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+   "spotSymbol": "Fartcoin",
+   "spotDecimals": 6,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 3558667,
+   "priceRatioAtBuild": 0.9988
+  },
+  {
+   "perp": "JUP",
+   "assetClass": "crypto",
+   "spotMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+   "spotSymbol": "JUP",
+   "spotDecimals": 6,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 3087204,
+   "priceRatioAtBuild": 1.0012
+  },
+  {
+   "perp": "SPY",
+   "assetClass": "equities",
+   "spotMint": "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W",
+   "spotSymbol": "SPYx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 2541950,
+   "priceRatioAtBuild": 0.9982
+  },
+  {
+   "perp": "NVDA",
+   "assetClass": "equities",
+   "spotMint": "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
+   "spotSymbol": "NVDAx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 2326344,
+   "priceRatioAtBuild": 0.9937
+  },
+  {
+   "perp": "STONK",
+   "assetClass": "crypto",
+   "spotMint": "6GmAFSYs4gk3FDao5FzzySQpPZaWsa4rUJHacpMpUNgx",
+   "spotSymbol": "STONK",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 1653129,
+   "priceRatioAtBuild": 0.9972
+  },
+  {
+   "perp": "TSLA",
+   "assetClass": "equities",
+   "spotMint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+   "spotSymbol": "TSLAx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 1554350,
+   "priceRatioAtBuild": 0.9973
+  },
+  {
+   "perp": "SPCX",
+   "assetClass": "equities",
+   "spotMint": "Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+   "spotSymbol": "SPCXx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 1417446,
+   "priceRatioAtBuild": 0.9974
+  },
+  {
+   "perp": "QQQ",
+   "assetClass": "equities",
+   "spotMint": "Xs8S1uUs1zvS2p7iwtsG3b6fkhpvmwz4GYU3gWAmWHZ",
+   "spotSymbol": "QQQx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 1384153,
+   "priceRatioAtBuild": 0.9979
+  },
+  {
+   "perp": "MET",
+   "assetClass": "crypto",
+   "spotMint": "METvsvVRapdj9cFLzq4Tr43xK4tAjQfwX76z3n6mWQL",
+   "spotSymbol": "MET",
+   "spotDecimals": 6,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 1375557,
+   "priceRatioAtBuild": 0.9993
+  },
+  {
+   "perp": "CRCL",
+   "assetClass": "equities",
+   "spotMint": "XsueG8BtpquVJX9LVLLEGuViXUungE6WmK5YZ3p3bd1",
+   "spotSymbol": "CRCLx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 1104831,
+   "priceRatioAtBuild": 0.9928
+  },
+  {
+   "perp": "VIRTUAL",
+   "assetClass": "crypto",
+   "spotMint": "3iQL8BFS2vE7mww4ehAqQHAsbmRNCrPxizWAT2Zfyr9y",
+   "spotSymbol": "VIRTUAL",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 932845,
+   "priceRatioAtBuild": 1.0066
+  },
+  {
+   "perp": "ORE",
+   "assetClass": "crypto",
+   "spotMint": "oreoU2P8bN6jkk3jbaiVxYnG1dCXcYxwhwyK9jSybcp",
+   "spotSymbol": "ORE",
+   "spotDecimals": 11,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 906807,
+   "priceRatioAtBuild": 0.9965
+  },
+  {
+   "perp": "ANSEM",
+   "assetClass": "crypto",
+   "spotMint": "9cRCn9rGT8V2imeM2BaKs13yhMEais3ruM3rPvTGpump",
+   "spotSymbol": "ANSEM",
+   "spotDecimals": 6,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 599275,
+   "priceRatioAtBuild": 0.9962
+  },
+  {
+   "perp": "BP",
+   "assetClass": "crypto",
+   "spotMint": "BPxxfRCXkUVhig4HS1Lh7kZqV6SPJhzfEk4x6fVBjPCy",
+   "spotSymbol": "BP",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 568395,
+   "priceRatioAtBuild": 0.9974
+  },
+  {
+   "perp": "AAPL",
+   "assetClass": "equities",
+   "spotMint": "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp",
+   "spotSymbol": "AAPLx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 542744,
+   "priceRatioAtBuild": 0.9956
+  },
+  {
+   "perp": "META",
+   "assetClass": "equities",
+   "spotMint": "Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu",
+   "spotSymbol": "METAx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 481407,
+   "priceRatioAtBuild": 0.9957
+  },
+  {
+   "perp": "MSFT",
+   "assetClass": "equities",
+   "spotMint": "XspzcW1PRtgf6Wj92HCiZdjzKCyFekVD8P5Ueh3dRMX",
+   "spotSymbol": "MSFTx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 463565,
+   "priceRatioAtBuild": 0.9978
+  },
+  {
+   "perp": "SKR",
+   "assetClass": "crypto",
+   "spotMint": "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3",
+   "spotSymbol": "SKR",
+   "spotDecimals": 6,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 424737,
+   "priceRatioAtBuild": 1.002
+  },
+  {
+   "perp": "GOOGL",
+   "assetClass": "equities",
+   "spotMint": "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN",
+   "spotSymbol": "GOOGLx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 423970,
+   "priceRatioAtBuild": 0.9965
+  },
+  {
+   "perp": "GOLD",
+   "assetClass": "commodities",
+   "spotMint": "GoLDppdjB1vDTPSGxyMJFqdnj134yH6Prg9eqsGDiw6A",
+   "spotSymbol": "GOLD",
+   "spotDecimals": 6,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 369186,
+   "priceRatioAtBuild": 0.9865
+  },
+  {
+   "perp": "AMZN",
+   "assetClass": "equities",
+   "spotMint": "Xs3eBt7uRfJX8QUs4suhyU8p2M6DoUDrJyWBa8LLZsg",
+   "spotSymbol": "AMZNx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 344612,
+   "priceRatioAtBuild": 0.9968
+  },
+  {
+   "perp": "MSTR",
+   "assetClass": "equities",
+   "spotMint": "XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ",
+   "spotSymbol": "MSTRx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 308169,
+   "priceRatioAtBuild": 0.9917
+  },
+  {
+   "perp": "kPEPE",
+   "assetClass": "crypto",
+   "spotMint": "PEPEqnuuCDbBC89p1u9vpnP1KQ2oj1xTcQBsjt9X55m",
+   "spotSymbol": "PEPE",
+   "spotDecimals": 4,
+   "perpUnitsPerToken": 0.001,
+   "listedLiquidityUsd": 295342,
+   "priceRatioAtBuild": 1.0052
+  },
+  {
+   "perp": "DOGE",
+   "assetClass": "crypto",
+   "spotMint": "DoGEV7LASBkQbibMc5k5vKnTZoMg423GpJ5QtJEGfm7R",
+   "spotSymbol": "DOGE",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 267002,
+   "priceRatioAtBuild": 0.9998
+  },
+  {
+   "perp": "TAO",
+   "assetClass": "crypto",
+   "spotMint": "taoC6xyv2v8tDLcev4uaGUgV4vdQsWJrGft2kcBRrBY",
+   "spotSymbol": "TAO",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 232800,
+   "priceRatioAtBuild": 1.0019
+  },
+  {
+   "perp": "ORCA",
+   "assetClass": "crypto",
+   "spotMint": "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE",
+   "spotSymbol": "ORCA",
+   "spotDecimals": 6,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 232407,
+   "priceRatioAtBuild": 0.9986
+  },
+  {
+   "perp": "JTO",
+   "assetClass": "crypto",
+   "spotMint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
+   "spotSymbol": "JTO",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 219541,
+   "priceRatioAtBuild": 1.0008
+  },
+  {
+   "perp": "PLTR",
+   "assetClass": "equities",
+   "spotMint": "XsoBhf2ufR8fTyNSjqfU71DYGaE6Z3SUGAidpzriAA4",
+   "spotSymbol": "PLTRx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 183518,
+   "priceRatioAtBuild": 0.9964
+  },
+  {
+   "perp": "VVV",
+   "assetClass": "crypto",
+   "spotMint": "VVV4UdRywr7SLafPHzqXwRCw7myXkmgCtitXUvj8g8c",
+   "spotSymbol": "VVV",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 171552,
+   "priceRatioAtBuild": 0.9927
+  },
+  {
+   "perp": "COIN",
+   "assetClass": "equities",
+   "spotMint": "Xs7ZdzSHLU9ftNJsii5fCeJhoRWSC32SQGzGQtePxNu",
+   "spotSymbol": "COINx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 141608,
+   "priceRatioAtBuild": 0.9888
+  },
+  {
+   "perp": "MON",
+   "assetClass": "crypto",
+   "spotMint": "CrAr4RRJMBVwRsZtT62pEhfA9H5utymC2mVx8e7FreP2",
+   "spotSymbol": "MON",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 139222,
+   "priceRatioAtBuild": 1.0008
+  },
+  {
+   "perp": "LINK",
+   "assetClass": "crypto",
+   "spotMint": "LinkhB3afbBKb2EQQu7s7umdZceV3wcvAUJhQAfQ23L",
+   "spotSymbol": "LINK",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 136298,
+   "priceRatioAtBuild": 0.9957
+  },
+  {
+   "perp": "RENDER",
+   "assetClass": "crypto",
+   "spotMint": "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+   "spotSymbol": "RENDER",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 135512,
+   "priceRatioAtBuild": 0.9991
+  },
+  {
+   "perp": "UNI",
+   "assetClass": "crypto",
+   "spotMint": "uniHfuPhEQSrtpzXpJZDCSq53yaejKKpNhFUiKoHKHV",
+   "spotSymbol": "UNI",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 130693,
+   "priceRatioAtBuild": 0.9956
+  },
+  {
+   "perp": "ARB",
+   "assetClass": "crypto",
+   "spotMint": "ARBzQTYDCW2KnVEjs1Mc81LekB1ibVFZKbSVmorkoT9d",
+   "spotSymbol": "ARB",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 128313,
+   "priceRatioAtBuild": 0.9964
+  },
+  {
+   "perp": "LIT",
+   "assetClass": "crypto",
+   "spotMint": "EicWvteVi2fWepEzS3FYWsnuPoP6caZfjnKqNvydLjCH",
+   "spotSymbol": "LIT",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 123963,
+   "priceRatioAtBuild": 0.9973
+  },
+  {
+   "perp": "PONS",
+   "assetClass": "crypto",
+   "spotMint": "poNSfquKq512ApeYjVghwViSun4x1MhCqHVH2Paq4jN",
+   "spotSymbol": "PONS",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 120726,
+   "priceRatioAtBuild": 0.9956
+  },
+  {
+   "perp": "AVAX",
+   "assetClass": "crypto",
+   "spotMint": "avaxGHCq3T7hoxd73oY2KY9hJSTaeMibXvHy5KNzh5D",
+   "spotSymbol": "AVAX",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 110025,
+   "priceRatioAtBuild": 0.997
+  },
+  {
+   "perp": "HOOD",
+   "assetClass": "equities",
+   "spotMint": "XsvNBAYkrDRNhA7wPHQfX3ZUXZyZLdnCQDfHZ56bzpg",
+   "spotSymbol": "HOODx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 109412,
+   "priceRatioAtBuild": 1.0
+  },
+  {
+   "perp": "ANT",
+   "assetClass": "equities",
+   "spotMint": "XsYzw7XHj8K2WHeoeNQVyevMmzjzXfcJ8tQ4FmdN1DL",
+   "spotSymbol": "ANTx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 100925,
+   "priceRatioAtBuild": 1.0004
+  },
+  {
+   "perp": "ONDO",
+   "assetClass": "crypto",
+   "spotMint": "ondohH8Vssxiqcy5u6Efi4AYN17KZrzQtv2a91dnrgW",
+   "spotSymbol": "ONDO",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 99833,
+   "priceRatioAtBuild": 0.9968
+  },
+  {
+   "perp": "kSHIB",
+   "assetClass": "crypto",
+   "spotMint": "shib5gSoVKPjwkXrxRk7SbQFzb2R9rQB3TgQWYX4RwW",
+   "spotSymbol": "SHIB",
+   "spotDecimals": 4,
+   "perpUnitsPerToken": 0.001,
+   "listedLiquidityUsd": 92215,
+   "priceRatioAtBuild": 0.9927
+  },
+  {
+   "perp": "AVGO",
+   "assetClass": "equities",
+   "spotMint": "XsgSaSvNSqLTtFuyWPBhK9196Xb9Bbdyjj4fH3cPJGo",
+   "spotSymbol": "AVGOx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 89025,
+   "priceRatioAtBuild": 0.9986
+  },
+  {
+   "perp": "ENA",
+   "assetClass": "crypto",
+   "spotMint": "72QvBVwpxqmheEPfaCwWSWqEFsUy3rhWt6JhQBMNTwD1",
+   "spotSymbol": "ENA",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 88340,
+   "priceRatioAtBuild": 0.9948
+  },
+  {
+   "perp": "BNB",
+   "assetClass": "crypto",
+   "spotMint": "9gP2kCy3wA1ctvYWQk75guqXuHfrEomqydHLtcTCqiLa",
+   "spotSymbol": "BNB",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 85776,
+   "priceRatioAtBuild": 0.9999
+  },
+  {
+   "perp": "SUI",
+   "assetClass": "crypto",
+   "spotMint": "suifhC9gU1VbJAPYPTBkHJyyyStKGLLYPVDTmPoqbvA",
+   "spotSymbol": "SUI",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 83689,
+   "priceRatioAtBuild": 1.0044
+  },
+  {
+   "perp": "INTC",
+   "assetClass": "equities",
+   "spotMint": "XshPgPdXFRWB8tP1j82rebb2Q9rPgGX37RuqzohmArM",
+   "spotSymbol": "INTCx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 70354,
+   "priceRatioAtBuild": 0.994
+  },
+  {
+   "perp": "CHIP",
+   "assetClass": "crypto",
+   "spotMint": "chipCAT7vi5CZtbZsn9z7iMPXvFwyAnKz3QFu8XVuHm",
+   "spotSymbol": "CHIP",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 53810,
+   "priceRatioAtBuild": 0.995
+  },
+  {
+   "perp": "WLD",
+   "assetClass": "crypto",
+   "spotMint": "WLDTE73PPdfFFjhpBz8Yuhvx5N45gvgEgyMXqwa3rFn",
+   "spotSymbol": "WLD",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 50212,
+   "priceRatioAtBuild": 1.0069
+  },
+  {
+   "perp": "AAVE",
+   "assetClass": "crypto",
+   "spotMint": "AavE1kKKnesPw4MuRJmJ9jZs9QzEE8CPxQ3ViczUDfc1",
+   "spotSymbol": "AAVE",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 48249,
+   "priceRatioAtBuild": 0.9996
+  },
+  {
+   "perp": "PEARL",
+   "assetClass": "crypto",
+   "spotMint": "PEARL7aD2Wrptm5Hjse2PrGojtJQufUzi4Lj4rLnjyN",
+   "spotSymbol": "PEARL",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 42915,
+   "priceRatioAtBuild": 1.0033
+  },
+  {
+   "perp": "MEGA",
+   "assetClass": "crypto",
+   "spotMint": "megaA5QDK1qLXtjpvg9oCFMvxT9d5BCMrVTBddnM5kV",
+   "spotSymbol": "MEGA",
+   "spotDecimals": 9,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 40723,
+   "priceRatioAtBuild": 1.0104
+  },
+  {
+   "perp": "MORPHO",
+   "assetClass": "crypto",
+   "spotMint": "Morpho2VPeTr2E1Jx6monxCzF7mqwUnjz74RdwLXYyP",
+   "spotSymbol": "MORPHO",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 34447,
+   "priceRatioAtBuild": 1.001
+  },
+  {
+   "perp": "TSM",
+   "assetClass": "equities",
+   "spotMint": "XsafvsGtzFqqHgTnA3aPC83EAMkacU5mcGtcSayhpVV",
+   "spotSymbol": "TSMx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 31610,
+   "priceRatioAtBuild": 0.9786
+  },
+  {
+   "perp": "LLY",
+   "assetClass": "equities",
+   "spotMint": "Xsnuv4omNoHozR6EEW5mXkw8Nrny5rB3jVfLqi6gKMH",
+   "spotSymbol": "LLYx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 2799,
+   "priceRatioAtBuild": 0.9972
+  },
+  {
+   "perp": "SKHY",
+   "assetClass": "equities",
+   "spotMint": "XsnhgGRQwhExfS2bmWzR6EYddKGPRGDEjeJsatkmKqU",
+   "spotSymbol": "SKHYx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 2319,
+   "priceRatioAtBuild": 1.0093
+  },
+  {
+   "perp": "MU",
+   "assetClass": "equities",
+   "spotMint": "XsQLZycSZ7QnBBdBXQaTbQdiUcbRqjNJgyBGAMzhHav",
+   "spotSymbol": "MUx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 1669,
+   "priceRatioAtBuild": 1.0156
+  },
+  {
+   "perp": "AMD",
+   "assetClass": "equities",
+   "spotMint": "XsXcJ6GZ9kVnjqGsjBnktRcuwMBmvKWh8S93RefZ1rF",
+   "spotSymbol": "AMDx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 1549,
+   "priceRatioAtBuild": 0.9964
+  },
+  {
+   "perp": "NFLX",
+   "assetClass": "equities",
+   "spotMint": "XsEH7wWfJJu2ZT3UCFeVfALnVA6CP5ur7Ee11KmzVpL",
+   "spotSymbol": "NFLXx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 1468,
+   "priceRatioAtBuild": 0.9853
+  },
+  {
+   "perp": "ORCL",
+   "assetClass": "equities",
+   "spotMint": "XsjFwUPiLofddX5cWFHW35GCbXcSu1BCUGfxoQAQjeL",
+   "spotSymbol": "ORCLx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 574,
+   "priceRatioAtBuild": 0.9898
+  },
+  {
+   "perp": "MRVL",
+   "assetClass": "equities",
+   "spotMint": "XsuxRGDzbLjnJ72v74b7p9VY6N66uYgTCyfwwRjVCJA",
+   "spotSymbol": "MRVLx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 573,
+   "priceRatioAtBuild": 0.9909
+  },
+  {
+   "perp": "SNDK",
+   "assetClass": "equities",
+   "spotMint": "Xswbpc8UqU6e1j9QZEWCjBMjyvz4twqD7PCy6j2e7jj",
+   "spotSymbol": "SNDKx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 469,
+   "priceRatioAtBuild": 0.9739
+  },
+  {
+   "perp": "MRNA",
+   "assetClass": "equities",
+   "spotMint": "XsViHjyRbiSBskjizb1gszGTmZqtAH8TuqwJ7sB5AcP",
+   "spotSymbol": "MRNAx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 133,
+   "priceRatioAtBuild": 0.9847
+  },
+  {
+   "perp": "CRWD",
+   "assetClass": "equities",
+   "spotMint": "Xs7xXqkcK7K8urEqGg52SECi79dRp2cEKKuYjUePYDw",
+   "spotSymbol": "CRWDx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 73,
+   "priceRatioAtBuild": 0.9938
+  },
+  {
+   "perp": "NET",
+   "assetClass": "equities",
+   "spotMint": "XsR3LAMkzuPP8DnfYaiB2grTWqkBVy286gjJVErK1bi",
+   "spotSymbol": "NETx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 6,
+   "priceRatioAtBuild": 1.0042
+  },
+  {
+   "perp": "NBIS",
+   "assetClass": "equities",
+   "spotMint": "Xsii5eERa2sKFyTHQqdYxpxL5xoUSLVurzHeqBEMBho",
+   "spotSymbol": "NBISx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 1,
+   "priceRatioAtBuild": 1.0089
+  },
+  {
+   "perp": "BABA",
+   "assetClass": "equities",
+   "spotMint": "XsJBX1kSf58ymLVKFSm2MkbLtsPiVRMWTvkvF7TSiVT",
+   "spotSymbol": "BABAx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 0,
+   "priceRatioAtBuild": 1.0157
+  },
+  {
+   "perp": "DELL",
+   "assetClass": "equities",
+   "spotMint": "Xsu7Tc5J2fVUE4H5vYAiSr34cvLJeCsYPMjAYnayQn6",
+   "spotSymbol": "DELLx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 0,
+   "priceRatioAtBuild": 0.9712
+  },
+  {
+   "perp": "QCOM",
+   "assetClass": "equities",
+   "spotMint": "XsUUG8bjFN2KvzLTpzavvEKdAjMAeLTZiTeAQJ9uhvB",
+   "spotSymbol": "QCOMx",
+   "spotDecimals": 8,
+   "perpUnitsPerToken": 1,
+   "listedLiquidityUsd": 0,
+   "priceRatioAtBuild": 1.0286
+  }
+ ]
+}
