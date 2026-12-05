@@ -14,6 +14,7 @@ const ALLOWED = new Set([
   "getSlot",
   "getTokenAccountBalance",
   "getTokenAccountsByOwner",
+  "getTokenSupply",
   "getTransaction",
   "isBlockhashValid",
   "sendTransaction",
