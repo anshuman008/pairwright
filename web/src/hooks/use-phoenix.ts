@@ -22,39 +22,88 @@ import { addPair, basketRatio, listPairs, markPairClosed, type PairRecord } from
 // ---------- markets ----------
 let marketsPromise: Promise<MarketInfo[]> | null = null;
 
+const MARKETS_RETRY_MS = 5_000;
+
 export function useMarkets() {
   const [markets, setMarkets] = useState<MarketInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    marketsPromise ??= loadMarkets();
-    marketsPromise.then(setMarkets).catch((e) => {
-      marketsPromise = null;
-      setError(String(e?.message ?? e));
-    });
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Keep retrying: a transient rate limit must not leave the catalog empty.
+    const attempt = () => {
+      marketsPromise ??= loadMarkets();
+      marketsPromise
+        .then((m) => alive && (setMarkets(m), setError(null)))
+        .catch((e) => {
+          marketsPromise = null;
+          if (!alive) return;
+          setError(String(e?.message ?? e));
+          timer = setTimeout(attempt, MARKETS_RETRY_MS);
+        });
+    };
+    attempt();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
   }, []);
   const bySymbol = useMemo(() => Object.fromEntries(markets.map((m) => [m.symbol, m])), [markets]);
   return { markets, bySymbol, loading: markets.length === 0 && !error, error };
 }
 
+// ---------- shared market stats feed ----------
+// One poller for every component. /v1/markets/stats/latest returns marks,
+// funding and 24h stats for all markets in one request; Phoenix rate-limits
+// per IP, so per-symbol polling from each component is not viable.
+const STATS_POLL_MS = 3_000;
+const NO_STATS: Record<string, MarketStats> = {};
+let statsData = NO_STATS;
+let statsLoopRunning = false;
+const statsListeners = new Set<() => void>();
+
+async function runStatsLoop() {
+  statsLoopRunning = true;
+  while (statsListeners.size > 0) {
+    if (document.visibilityState === "visible") {
+      try {
+        statsData = await loadMarketStats();
+        statsListeners.forEach((notify) => notify());
+      } catch {
+        // Keep the last data; quotes age out and the UI reports them stale.
+      }
+    }
+    await new Promise((r) => setTimeout(r, STATS_POLL_MS));
+  }
+  statsLoopRunning = false;
+}
+
+function subscribeStats(notify: () => void) {
+  statsListeners.add(notify);
+  if (!statsLoopRunning) void runStatsLoop();
+  return () => {
+    statsListeners.delete(notify);
+  };
+}
+
+/** Marks, 24h change, volume, OI and funding for every market (shared, polled every 3s). */
+export function useMarketStats(): Record<string, MarketStats> {
+  return useSyncExternalStore(subscribeStats, () => statsData, () => NO_STATS);
+}
+
 // ---------- live mark prices ----------
-export function useMarks(symbols: string[], intervalMs = 3_000) {
-  const [marks, setMarks] = useState<Record<string, number>>({});
+/** Mark prices for the given symbols, from the shared stats feed. */
+export function useMarks(symbols: string[]) {
+  const stats = useMarketStats();
   const keyStr = [...new Set(symbols.filter(Boolean))].sort().join(",");
-  useEffect(() => {
-    if (!keyStr) return;
-    let alive = true;
-    const tick = () =>
-      getMarks(keyStr.split(","))
-        .then((m) => alive && setMarks((prev) => ({ ...prev, ...m })))
-        .catch(() => {});
-    tick();
-    const id = setInterval(tick, intervalMs);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, [keyStr, intervalMs]);
-  return marks;
+  return useMemo(() => {
+    const marks: Record<string, number> = {};
+    for (const s of keyStr ? keyStr.split(",") : []) {
+      const mark = stats[s]?.mark;
+      if (mark && mark > 0) marks[s] = mark;
+    }
+    return marks;
+  }, [stats, keyStr]);
 }
 
 // ---------- Phoenix account for the connected wallet ----------
@@ -280,31 +329,7 @@ export function usePriceHistory(symbols: string[], window: HistoryWindow) {
   };
 }
 
-// ---------- market stats + funding ----------
-let statsCache: { at: number; data: Record<string, MarketStats> } | null = null;
-
-/** Marks, 24h change, volume, OI and funding for every market (one request, polled). */
-export function useMarketStats(intervalMs = 10_000) {
-  const [stats, setStats] = useState<Record<string, MarketStats>>(statsCache?.data ?? {});
-  useEffect(() => {
-    let alive = true;
-    const tick = () =>
-      loadMarketStats()
-        .then((d) => {
-          statsCache = { at: Date.now(), data: d };
-          if (alive) setStats(d);
-        })
-        .catch(() => {});
-    tick();
-    const id = setInterval(tick, intervalMs);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, [intervalMs]);
-  return stats;
-}
-
+// ---------- funding ----------
 export interface FundingInfo {
   /** Funding as a fraction of notional per day; positive = longs pay shorts. */
   dailyRate: number;
