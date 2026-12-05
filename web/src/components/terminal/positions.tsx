@@ -37,7 +37,7 @@ export function Positions() {
   const { setVisible } = useWalletModal();
   const grouped = new Set(pairs.flatMap((p) => p.legs.map((l) => l.symbol)));
   const carries = useCarryPositions(authority);
-  for (const carry of carries) if (carry.status === "open") grouped.add(carry.shortSymbol);
+  for (const carry of carries) if (carry.status !== "closed") grouped.add(carry.shortSymbol);
   const other =
     account?.positions.filter((p) => p.units !== 0 && !grouped.has(p.symbol)) ??
     [];

@@ -113,15 +113,15 @@ export function useCarryPositions(authority: string | null) {
 // ---------- open / close ----------
 export type CarryStage = "idle" | "quoting" | "simulating" | "signing" | "confirming" | "confirmed" | "failed";
 
-export interface CarryTradeState {
+export interface CarryTradeState<Plan = CarryPlan> {
   stage: CarryStage;
-  plan?: CarryPlan;
+  plan?: Plan;
   signature?: string;
   error?: string;
 }
 
 let marketsCache: Promise<Record<string, MarketInfo>> | null = null;
-const marketsBySymbol = () =>
+export const marketsBySymbol = () =>
   (marketsCache ??= loadMarkets()
     .then((ms) => Object.fromEntries(ms.map((m) => [m.symbol, m])))
     .catch((e) => {
@@ -147,14 +147,14 @@ export async function spotBalance(connection: Connection, owner: string, mint: s
   return value.reduce((s, a) => s + BigInt(a.account.data.parsed.info.tokenAmount.amount as string), ZERO);
 }
 
-export function useCarryTrade() {
+export function useCarryExecution<Plan extends Pick<CarryPlan, "tx" | "lastValidBlockHeight">>() {
   const { connection } = useConnection();
-  const { publicKey, sendTransaction } = useWallet();
-  const [state, setState] = useState<CarryTradeState>({ stage: "idle" });
+  const { sendTransaction } = useWallet();
+  const [state, setState] = useState<CarryTradeState<Plan>>({ stage: "idle" });
   const reset = useCallback(() => setState({ stage: "idle" }), []);
 
   const execute = useCallback(
-    async (plan: CarryPlan) => {
+    async (plan: Plan, onSubmitted?: (signature: string) => void) => {
       setState({ stage: "simulating", plan });
       const sim = await simulate(connection, plan.tx);
       if (!sim.ok) {
@@ -164,11 +164,20 @@ export function useCarryTrade() {
       setState({ stage: "signing", plan });
       const signature = await sendTransaction(plan.tx, connection, { skipPreflight: false, maxRetries: 3 });
       setState({ stage: "confirming", plan, signature });
+      onSubmitted?.(signature);
       await confirm(connection, signature, plan.lastValidBlockHeight);
       return signature;
     },
     [connection, sendTransaction],
   );
+
+  return { state, setState, reset, execute };
+}
+
+export function useCarryTrade() {
+  const { connection } = useConnection();
+  const { publicKey } = useWallet();
+  const { state, setState, reset, execute } = useCarryExecution<CarryPlan>();
 
   /** Preview only: build the exact transaction that `open` would send. */
   const quote = useCallback(
@@ -193,7 +202,8 @@ export function useCarryTrade() {
       try {
         setState({ stage: "quoting" });
         const account = await loadAccount(authority);
-        if (account.positions.some((p) => p.symbol === asset.perp)) {
+        if (account.positions.some((p) => p.symbol === asset.perp) ||
+            listCarry(authority).some((r) => r.shortSymbol === asset.perp && r.pending)) {
           setState({
             stage: "failed",
             error: `Your Phoenix account already has a ${asset.perp} position. Close it first so this carry can be tracked on its own.`,
@@ -232,7 +242,7 @@ export function useCarryTrade() {
         return null;
       }
     },
-    [connection, execute, publicKey],
+    [connection, execute, publicKey, setState],
   );
 
   /**
@@ -291,7 +301,7 @@ export function useCarryTrade() {
     } catch (e) {
       setState(s => ({...s, stage: "failed", error: e instanceof Error ? e.message : String(e)}));
     }
-  }, [connection, publicKey, execute]);
+  }, [connection, publicKey, execute, setState]);
 
   return { state, quote, quoteClose, open, close, reset };
 }

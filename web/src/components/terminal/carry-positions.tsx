@@ -6,6 +6,8 @@ import {
   type CarryRecord,
   type CarryAsset,
 } from "@/hooks/use-carry";
+import { HeldHedgeReview } from "./held-hedge";
+import { solscanTx } from "@/lib/phoenix/pair";
 import { MarginAlert } from "./margin-alert";
 import { CarryMonitor } from "./carry-monitor";
 import { CarryReview } from "./carry-review";
@@ -23,6 +25,7 @@ function PositionCard({
   issue: string;
 }) {
   const { authority } = usePhoenixAccount();
+  const existing = record.mode === "existing";
   useEffect(() => {
     const el = document.getElementById("carry-" + record.id);
     if (el && location.hash === "#" + el.id) {
@@ -31,27 +34,53 @@ function PositionCard({
     }
   }, [record.id]);
   useEffect(() => {
-    if (issue || location.hash !== "#review-" + record.id) return;
+    if (issue || record.pending || location.hash !== "#review-" + record.id)
+      return;
     history.replaceState(history.state, "", "#carry-" + record.id);
     onClose();
-  }, [issue, record.id, onClose]);
+  }, [issue, record.id, record.pending, onClose]);
   return (
     <article id={"carry-" + record.id} className="panel positioncard">
       <div className="between">
         <div>
           <h3>
-            {asset.label} <span className="slash">/</span> {asset.perp}
+            {existing ? (
+              "JitoSOL hedge"
+            ) : (
+              <>
+                {asset.label} <span className="slash">/</span> {asset.perp}
+              </>
+            )}
           </h3>
           <p className="muted">
-            Opened {new Date(record.createdAt).toLocaleDateString()}
+            {record.status === "pending"
+              ? "Opening short"
+              : "Opened " + new Date(record.createdAt).toLocaleDateString()}
           </p>
         </div>
-        <button className="accent-action" disabled={!!issue} onClick={onClose}>
-          Review close
-        </button>
+        {record.pending ? (
+          <a
+            className="accent-action"
+            href={solscanTx(record.pending.signature)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Confirmation pending
+          </a>
+        ) : (
+          <button
+            className="accent-action"
+            disabled={!!issue}
+            onClick={onClose}
+          >
+            {existing ? "Remove hedge" : "Review close"}
+          </button>
+        )}
       </div>
-      <CarryMonitor record={record} asset={asset} />
-      {authority && (
+      {record.status === "open" && (
+        <CarryMonitor record={record} asset={asset} />
+      )}
+      {authority && record.status === "open" && !record.pending && (
         <MarginAlert authority={authority} record={record} onReview={onClose} />
       )}
       {issue && <p className="notice">{issue}</p>}
@@ -61,9 +90,8 @@ function PositionCard({
 
 export function CarryPositions() {
   const user = usePhoenixAccount();
-  const records = useCarryPositions(user.authority).filter(
-    (r) => r.status === "open",
-  );
+  const allRecords = useCarryPositions(user.authority);
+  const records = allRecords.filter((r) => r.status !== "closed");
   const [review, setReview] = useState<CarryRecord | null>(null);
   const selectedAsset = CARRY_ASSETS.find((a) => a.id === review?.assetId);
   const issue = accountIssue(user);
@@ -98,20 +126,28 @@ export function CarryPositions() {
           </p>
         </div>
       )}
-      {review && selectedAsset && (
-        <CarryReview
-          asset={selectedAsset}
-          amount={review.usd}
-          record={review}
-          issue={
-            issue ||
-            (!records.some((r) => r.id === review.id)
-              ? "This carry has already closed."
-              : "")
-          }
-          onDismiss={() => setReview(null)}
-        />
-      )}
+      {review &&
+        selectedAsset &&
+        (review.mode === "existing" ? (
+          <HeldHedgeReview
+            raw={BigInt(review.spotAmount)}
+            record={review}
+            onDismiss={() => setReview(null)}
+          />
+        ) : (
+          <CarryReview
+            asset={selectedAsset}
+            amount={review.usd}
+            record={review}
+            issue={
+              issue ||
+              (!records.some((r) => r.id === review.id)
+                ? "This carry has already closed."
+                : "")
+            }
+            onDismiss={() => setReview(null)}
+          />
+        ))}
     </section>
   );
 }

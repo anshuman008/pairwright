@@ -1,4 +1,6 @@
 "use client";
+import { useCarryPositions } from "@/hooks/use-carry";
+import { useReconcileHedges } from "@/hooks/use-held-hedge";
 import { Icon } from "./icon";
 import {
   createContext,
@@ -148,6 +150,8 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
   const user = usePhoenixAccount();
   const { account, authority, refresh } = user;
   const pairs = usePairs(authority);
+  const carries = useCarryPositions(authority);
+  useReconcileHedges(authority, carries);
   const { bySymbol } = useMarkets();
   const { wallet } = useWallet();
   const quotes = useQuotes(intent?.legs.map((l) => l.symbol) ?? []);
@@ -172,6 +176,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       ),
   );
   const pendingSymbols = new Set(pending.flatMap((p) => p.symbols));
+  for (const carry of carries) if (carry.pending) pendingSymbols.add(carry.shortSymbol);
   useEffect(() => {
     if (!intent || !state.signature) return;
     const keep = state.stage === "confirming" || uncertain;

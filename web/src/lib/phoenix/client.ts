@@ -6,7 +6,11 @@ export function appOrigin(): string {
 }
 
 /** Same-origin proxies (see app/api/*). */
-export const rpcEndpoint = () => `${appOrigin()}/api/rpc`;
+export function rpcEndpoint() {
+  // Wallet Standard infers the chain from the RPC URL. The local proxy
+  // forwards mainnet requests even though its hostname is localhost.
+  return `${appOrigin()}/api/rpc?cluster=https://api.mainnet-beta.solana.com`;
+}
 export const phoenixApi = (path: string) => `${appOrigin()}/api/phoenix${path}`;
 
 type PhoenixClient = ReturnType<typeof createPhoenixClient>;

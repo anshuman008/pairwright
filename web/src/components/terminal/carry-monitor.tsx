@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useConnection } from "@solana/wallet-adapter-react";
+import { jitoSolRate } from "@/lib/phoenix/held-hedge";
+import { estimatedPerpFeeLamports } from "@/lib/phoenix/pair";
 import { estimatedCarryFeeLamports } from "@/lib/phoenix/carry";
 import { quoteSwap, USDC_MINT } from "@/lib/jupiter";
 import {
@@ -40,6 +42,7 @@ export function CarryMonitor({
   const { account, authority, error } = usePhoenixAccount();
   const { connection } = useConnection();
   const { bySymbol } = useMarkets();
+  const existing = record.mode === "existing";
   const fee = bySymbol[asset.perp]?.takerFee;
   const current =
     account?.positions.find((p) => p.symbol === asset.perp)?.units ?? 0;
@@ -65,7 +68,7 @@ export function CarryMonitor({
       try {
         const [held, purchased, mark, book] = await Promise.all([
           spotBalance(connection, authority, asset.spotMint),
-          record.spotConfirmed
+          existing || record.spotConfirmed
             ? BigInt(record.spotAmount)
             : spotReceived(
                 connection,
@@ -82,7 +85,7 @@ export function CarryMonitor({
           throw new Error("Awaiting the confirmed spot amount.");
         const available = held < purchased ? held : purchased;
         const sale =
-          available > BigInt(0)
+          !existing && available > BigInt(0)
             ? await quoteSwap({
                 inputMint: asset.spotMint,
                 outputMint: USDC_MINT,
@@ -91,9 +94,20 @@ export function CarryMonitor({
                 slippageBps: Math.round(DEFAULT_SLIPPAGE * 10000),
               })
             : null;
-        data.spot = sale ? Number(sale.outAmount) / 1e6 : 0;
-        data.residual = data.spot + current * mark;
-        if (held < purchased || Math.abs(current + record.shortUnits) > 1e-9)
+        if (existing) {
+          data.residual =
+            ((Number(available) / 10 ** asset.spotDecimals) *
+              (await jitoSolRate(connection)) +
+              current) *
+            mark;
+        } else {
+          data.spot = sale ? Number(sale.outAmount) / 1e6 : 0;
+          data.residual = data.spot + current * mark;
+        }
+        if (
+          (!existing && held < purchased) ||
+          Math.abs(current + record.shortUnits) > 1e-9
+        )
           throw new Error(
             "The wallet or hedge size changed. A full-position exit P&L cannot be attributed.",
           );
@@ -122,10 +136,12 @@ export function CarryMonitor({
         }
         const solMark = asset.perp === "SOL" ? mark : await getMark("SOL");
         data.networkFees =
-          ((openFeeLamports + estimatedCarryFeeLamports) / 1e9) * solMark;
+          ((openFeeLamports +
+            (existing ? estimatedPerpFeeLamports : estimatedCarryFeeLamports)) /
+            1e9) *
+          solMark;
         data.pnl =
-          data.spot -
-          record.usd +
+          (existing ? 0 : (data.spot ?? 0) - record.usd) +
           entry.shortProceeds -
           data.cover +
           funding.total -
@@ -146,11 +162,13 @@ export function CarryMonitor({
       active = false;
       clearTimeout(timer);
     };
-  }, [asset, record, connection, authority, current, fee, error]);
+  }, [asset, record, connection, authority, current, fee, error, existing]);
   return (
     <>
       <dl className="positionmetrics">
-        <Row label="Estimated exit P&L">
+        <Row
+          label={existing ? "Estimated short exit P&L" : "Estimated exit P&L"}
+        >
           {usd(fresh ? metrics?.pnl : null, true)}
         </Row>
         <Row label="Residual exposure · USD">
@@ -165,7 +183,11 @@ export function CarryMonitor({
         <dl className="details">
           <Row
             label={
-              record.spotConfirmed ? "Spot bought" : "Spot at opening quote"
+              existing
+                ? "JitoSOL selected at open"
+                : record.spotConfirmed
+                  ? "Spot bought"
+                  : "Spot at opening quote"
             }
           >
             {Number(record.spotAmount) / 10 ** asset.spotDecimals} {asset.label}
@@ -174,7 +196,9 @@ export function CarryMonitor({
             {record.shortUnits} {asset.perp}
           </Row>
           <Row label="Entry perp mark">{usd(record.entryPerpMark)}</Row>
-          <Row label="Jupiter sale quote">{usd(metrics?.spot, true)}</Row>
+          {!existing && (
+            <Row label="Jupiter sale quote">{usd(metrics?.spot, true)}</Row>
+          )}
           <Row label="Phoenix buyback at ask depth">
             {usd(metrics?.cover, true)}
           </Row>
@@ -195,8 +219,11 @@ export function CarryMonitor({
         <p className="accountnote">
           Includes the opening fill, posted funding and Phoenix trading fees.
           Network costs use the confirmed opening fee and estimated closing fee
-          at the current SOL mark. Residual exposure compares the spot sale
-          value with the marked hedge. Free margin is account-wide.
+          at the current SOL mark.{" "}
+          {existing
+            ? "P&L covers the short. Residual exposure uses the stake-pool value of the selected JitoSOL still in the wallet."
+            : "Residual exposure compares the spot sale value with the marked hedge."}{" "}
+          Free margin is account-wide.
         </p>
       </details>
       <p className="accountnote" role="status">
