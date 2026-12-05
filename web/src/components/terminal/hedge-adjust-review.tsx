@@ -10,12 +10,23 @@ import { quantity } from "./carry-review";
 import { Icon } from "./icon";
 
 const stages = {
-  idle: "", quoting: "Preparing quote…", simulating: "Simulating Phoenix order…",
-  signing: "Approve the order in your wallet.", confirming: "Waiting for confirmation…",
-  confirmed: "Re-hedge confirmed.", failed: "Re-hedge failed.",
+  idle: "",
+  quoting: "Preparing quote…",
+  simulating: "Simulating Phoenix order…",
+  signing: "Approve the order in your wallet.",
+  confirming: "Waiting for confirmation…",
+  confirmed: "Re-hedge confirmed.",
+  failed: "Re-hedge failed.",
 };
 
-export function HedgeAdjustReview({ asset, record, units, issue, onConfirmed, onDismiss }: {
+export function HedgeAdjustReview({
+  asset,
+  record,
+  units,
+  issue,
+  onConfirmed,
+  onDismiss,
+}: {
   asset: CarryAsset;
   record: CarryRecord;
   units: number;
@@ -32,20 +43,31 @@ export function HedgeAdjustReview({ asset, record, units, issue, onConfirmed, on
   useEffect(() => {
     let active = true;
     quote(asset, units).then(
-      (p) => { if (active) setPlan(p); },
-      (e) => { if (active) setError(String(e?.message ?? e)); },
+      (p) => {
+        if (active) setPlan(p);
+      },
+      (e) => {
+        if (active) setError(String(e?.message ?? e));
+      },
     );
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [quote, asset, units]);
 
   const idle = state.stage === "idle";
-  const busy = checking || (!idle && state.stage !== "confirmed" && state.stage !== "failed");
+  const busy =
+    checking ||
+    (!idle && state.stage !== "confirmed" && state.stage !== "failed");
   async function sign() {
     if (!plan || issue || error || !idle || submitted.current) return;
     submitted.current = true;
     setChecking(true);
     try {
-      if (await connection.getBlockHeight("confirmed") >= plan.lastValidBlockHeight)
+      if (
+        (await connection.getBlockHeight("confirmed")) >=
+        plan.lastValidBlockHeight
+      )
         throw new Error("Quote expired. Reopen Re-hedge for a fresh quote.");
       if (await adjust(record, plan)) onConfirmed();
     } catch (e) {
@@ -56,21 +78,61 @@ export function HedgeAdjustReview({ asset, record, units, issue, onConfirmed, on
   }
   const size = quantity(Math.abs(units)) + " " + asset.perp;
   return (
-    <Dialog title="Review re-hedge" onDismiss={() => { if (!busy) onDismiss(); }}>
-      <h3>{units > 0 ? "Add " + size + " to short" : "Buy back " + size + " (reduce-only)"}</h3>
-      {plan && <dl className="details">
-        <Row label="Limit price">{usd(plan.limitPrice, true)}</Row>
-        <Row label="Phoenix taker fee">{usd(plan.feeUsd, true)}</Row>
-      </dl>}
+    <Dialog
+      title="Review re-hedge"
+      onDismiss={() => {
+        if (!busy) onDismiss();
+      }}
+    >
+      <h3>
+        {units > 0
+          ? "Add " + size + " to short"
+          : "Buy back " + size + " (reduce-only)"}
+      </h3>
+      {plan && (
+        <dl className="details">
+          <Row label="Limit price">{usd(plan.limitPrice, true)}</Row>
+          <Row label="Phoenix taker fee">{usd(plan.feeUsd, true)}</Row>
+        </dl>
+      )}
       <p className="receiptcopy" role="status">
-        {stages[state.stage] || (checking ? "Checking quote expiry…" : !plan && !error ? "Quoting Phoenix order…" : "")}
+        {stages[state.stage] ||
+          (checking
+            ? "Checking quote expiry…"
+            : !plan && !error
+              ? "Quoting Phoenix order…"
+              : "")}
       </p>
-      {(error || state.error || (idle && issue)) && <p className="notice carry-error" role="alert">{error || state.error || issue}</p>}
-      {state.signature && <a className="all" href={solscanTx(state.signature)} target="_blank" rel="noreferrer">
-        View transaction on Solscan <Icon name="external" />
-      </a>}
-      {idle && !error ? <button className="cta" disabled={!plan || !!issue || busy} onClick={sign}>Sign re-hedge <Icon name="next" /></button>
-        : !busy && <button className="cta" onClick={onDismiss}>{state.stage === "confirmed" ? "Done" : "Back to Carry"}</button>}
+      {(error || state.error || (idle && issue)) && (
+        <p className="notice carry-error" role="alert">
+          {error || state.error || issue}
+        </p>
+      )}
+      {state.signature && (
+        <a
+          className="all"
+          href={solscanTx(state.signature)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          View transaction on Solscan <Icon name="external" />
+        </a>
+      )}
+      {idle && !error ? (
+        <button
+          className="cta"
+          disabled={!plan || !!issue || busy}
+          onClick={sign}
+        >
+          Sign re-hedge <Icon name="next" />
+        </button>
+      ) : (
+        !busy && (
+          <button className="cta" onClick={onDismiss}>
+            {state.stage === "confirmed" ? "Done" : "Back to Carry"}
+          </button>
+        )
+      )}
     </Dialog>
   );
 }
