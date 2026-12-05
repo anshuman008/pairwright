@@ -4,6 +4,7 @@
 // whole transaction (all legs) reverts.
 import { OrderFlags, Side as PhoenixSide } from "@ellipsis-labs/rise";
 import {
+  AddressLookupTableAccount,
   ComputeBudgetProgram,
   Connection,
   PublicKey,
@@ -98,7 +99,7 @@ function toWeb3(ix: KitInstruction): TransactionInstruction {
   });
 }
 
-async function marketOrderIx(
+export async function marketOrderIx(
   authority: string,
   symbol: string,
   isBuy: boolean,
@@ -158,18 +159,28 @@ export async function buildTx(
   connection: Connection,
   payer: PublicKey,
   legIxs: TransactionInstruction[],
+  opts: { lookupTables?: AddressLookupTableAccount[]; computeUnits?: number } = {},
 ): Promise<{ tx: VersionedTransaction; lastValidBlockHeight: number }> {
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const message = new TransactionMessage({
     payerKey: payer,
     recentBlockhash: blockhash,
     instructions: [
-      ComputeBudgetProgram.setComputeUnitLimit({ units: COMPUTE_UNITS_PER_LEG * legIxs.length }),
+      ComputeBudgetProgram.setComputeUnitLimit({ units: opts.computeUnits ?? COMPUTE_UNITS_PER_LEG * legIxs.length }),
       ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICRO_LAMPORTS }),
       ...legIxs,
     ],
-  }).compileToV0Message();
+  }).compileToV0Message(opts.lookupTables);
   return { tx: new VersionedTransaction(message), lastValidBlockHeight };
+}
+
+/** Wire size of a single-signer transaction; Infinity if it exceeds what web3.js can encode. */
+export function txBytes(tx: VersionedTransaction): number {
+  try {
+    return tx.serialize().length;
+  } catch {
+    return Infinity;
+  }
 }
 
 export interface SimResult {
