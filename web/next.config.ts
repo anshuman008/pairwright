@@ -1,7 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async rewrites() {
+    return {
+      beforeFiles: ["www.pairwright.xyz", "pairwright.xyz"].map((value) => ({
+        source: "/",
+        has: [{ type: "host", value }],
+        destination: "/landing",
+      })),
+    };
+  },
   serverExternalPackages: ["web-push", "@triton-one/yellowstone-grpc"],
   cacheComponents: true,
   partialPrefetching: true,
