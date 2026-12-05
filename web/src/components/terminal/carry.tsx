@@ -89,7 +89,7 @@ export function Carry() {
           7-day replay
         </Link>
       </div>
-      <CarryScanner onTrade={(market, size) => {
+      <CarryScanner selectedMarket={asset} onTrade={(market, size) => {
         setAsset(carryAssetFor(market));
         setHedgeExisting(false);
         setAmount(size);

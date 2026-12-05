@@ -10,6 +10,7 @@ import {
   type SpotMarket,
 } from "@/lib/phoenix/carry-scanner";
 import { percent } from "./carry-history";
+import { Icon } from "./icon";
 import { Logo, usd } from "./shared";
 
 const PAGE_SIZE = 10;
@@ -22,9 +23,12 @@ const compactUsd = new Intl.NumberFormat("en-US", {
 });
 
 type Quote = { roundTrip: number | null; at: number };
-type Props = { onTrade: (market: SpotMarket, amount: string) => void };
+type Props = {
+  selectedMarket: Pick<SpotMarket, "perp" | "spotMint">;
+  onTrade: (market: SpotMarket, amount: string) => void;
+};
 
-export function CarryScanner({ onTrade }: Props) {
+export function CarryScanner({ selectedMarket, onTrade }: Props) {
   const stats = useMarketStats();
   const { bySymbol, error } = useMarkets();
   const [amount, setAmount] = useState("1000");
@@ -109,9 +113,8 @@ export function CarryScanner({ onTrade }: Props) {
           <label>
             Spot size{" "}
             <span className="scan-input">
-              <span>$</span>
               <input
-                aria-label="Scanner spot size in USD"
+                aria-label="Scanner spot size in USDC"
                 inputMode="decimal"
                 value={amount}
                 onChange={(e) => {
@@ -119,6 +122,7 @@ export function CarryScanner({ onTrade }: Props) {
                     setAmount(e.target.value);
                 }}
               />
+              <span>USDC</span>
             </span>
           </label>
           <fieldset>
@@ -137,83 +141,72 @@ export function CarryScanner({ onTrade }: Props) {
           </fieldset>
         </div>
       </header>
-      <div
-        className="scan-scroll"
-        tabIndex={0}
-        role="region"
-        aria-label="Carry opportunities"
-      >
-        <table className="scan-table">
-          <thead>
-            <tr>
-              {[
-                "Spot / perp",
-                "Net APR · " + days + "d",
-                "Funding APR",
-                "Round trip",
-                "Break-even",
-                "Class",
-                "24h volume",
-                "Spot liquidity",
-                "Action",
-              ].map((label) => (
-                <th key={label} scope="col">
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ row, info, roundTrip, net }) => {
-              const m = row.market;
-              const waiting = valid && roundTrip === undefined ? pending : "—";
-              return (
-                <tr key={m.perp}>
-                  <th scope="row">
-                    <span className="scan-pair">
+      <table className="scan-table" aria-label="Carry opportunities">
+        <thead>
+          <tr>
+            <th scope="col">Market</th>
+            <th scope="col" aria-sort="descending">Net APR · {days}d <span aria-hidden="true">↓</span></th>
+            <th scope="col">Round-trip cost</th>
+            <th scope="col">Spot liquidity</th>
+            <th scope="col">24h volume</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ row, info, roundTrip, net }) => {
+            const m = row.market;
+            const waiting = valid && roundTrip === undefined ? pending : "—";
+            const disabled = !valid || roundTrip === null || !info;
+            const selected = selectedMarket.perp === m.perp && selectedMarket.spotMint === m.spotMint;
+            return (
+              <tr key={m.perp} data-selected={selected} data-disabled={disabled}>
+                <th scope="row">
+                  <button
+                    type="button"
+                    className="scan-pair"
+                    disabled={disabled}
+                    aria-current={selected || undefined}
+                    aria-label={`Open ${m.spotSymbol} / ${m.perp} carry in ticket`}
+                    onClick={() => onTrade(m, amount)}
+                  >
+                    <span className="scan-mark" aria-hidden="true">
                       <Logo symbol={m.perp} market={info} />
-                      <span>
-                        {m.spotSymbol} <small>/ {m.perp}</small>
-                      </span>
+                      <span className="scan-perp-badge">P</span>
                     </span>
-                  </th>
-                  <td className={net == null ? "" : net < 0 ? "short" : "long"}>
+                    <span className="scan-name">
+                      <strong>{m.spotSymbol}</strong>{" "}
+                      <small>/ {m.spotSymbol === m.perp ? "PERP" : `${m.perp} PERP`}</small>
+                      <span className="scan-class">{m.assetClass}</span>
+                    </span>
+                  </button>
+                </th>
+                <td className="scan-apr">
+                  <span className="scan-mobile-label">Net APR</span>
+                  <strong className={net == null || net === 0 ? "" : net > 0 ? "long" : "short"}>
                     {net == null ? waiting : percent(net)}
-                  </td>
-                  <td>{percent(row.fundingApr)}</td>
-                  <td>
-                    {roundTrip === null
-                      ? "No route"
-                      : roundTrip === undefined
-                        ? waiting
-                        : usd(roundTrip)}
-                  </td>
-                  <td>
-                    {roundTrip == null
-                      ? waiting
-                      : ((roundTrip * 365) / (size * row.fundingApr)).toFixed(
-                          1,
-                        ) + " d"}
-                  </td>
-                  <td className="scan-class">{m.assetClass}</td>
-                  <td>{compactUsd.format(row.volume24hUsd)}</td>
-                  <td>{compactUsd.format(m.listedLiquidityUsd)}</td>
-                  <td>
-                    <button
-                      className="accent-action"
-                      disabled={!valid || roundTrip === null || !info}
-                      aria-label={`Trade ${m.spotSymbol} / ${m.perp}`}
-                      onClick={() => onTrade(m, amount)}
-                    >
-                      Trade
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                  </strong>
+                  <small>Funding {percent(row.fundingApr)}</small>
+                </td>
+                <td className="scan-cost">
+                  <span className="scan-mobile-label">Round-trip cost</span>
+                  {roundTrip === null ? "No route" : roundTrip === undefined ? waiting : usd(roundTrip)}
+                  {roundTrip != null && (
+                    <small>{((roundTrip * 365) / (size * row.fundingApr)).toFixed(1)} d to break even</small>
+                  )}
+                </td>
+                <td className="scan-liquidity">
+                  <span className="scan-mobile-label">Spot liquidity</span>
+                  {compactUsd.format(m.listedLiquidityUsd)}
+                </td>
+                <td className="scan-volume">
+                  <span className="scan-mobile-label">24h volume</span>
+                  {compactUsd.format(row.volume24hUsd)}
+                  <span className="scan-arrow"><Icon name="forward" /></span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
       {!ranked.length && (
         <p className="scan-empty" role="status">
           {Object.keys(stats).length
@@ -232,42 +225,37 @@ export function CarryScanner({ onTrade }: Props) {
         </p>
       )}
       <div className="scan-foot">
+        <details className="scan-method">
+          <summary>Current funding, annualized · can flip · quotes at your size <Icon name="down" /></summary>
+          <p>
+            Funding APR annualizes the current hourly rate and can flip. Equity
+            perps have no funding history in Pairwright.
+          </p>
+          <p>
+            Pages follow funding rank. Each page sorts by estimated net APR after
+            live Jupiter quotes at your size and Phoenix taker fees. Spot pairs
+            were price-verified and liquidity recorded on{" "}
+            <time dateTime={SPOT_MAP_BUILT_AT}>
+              {SPOT_MAP_BUILT_AT.slice(0, 10)}
+            </time>
+            .
+          </p>
+        </details>
         <div className="scan-summary">
-          <strong>
-            {ranked.length
-              ? `${start + 1}–${start + rows.length} of ${ranked.length} paying shorts`
-              : `${SCANNER_MARKETS.length} mapped markets`}
-          </strong>
+          <span>{ranked.length
+            ? `${start + 1}–${start + rows.length} of ${ranked.length}`
+            : `${SCANNER_MARKETS.length} mapped markets`}</span>
           {lastPage > 0 && (
             <nav aria-label="Scanner pages">
-              <button
-                disabled={!currentPage}
-                onClick={() => setPage(currentPage - 1)}
-              >
-                Previous
+              <button aria-label="Previous page" disabled={!currentPage} onClick={() => setPage(currentPage - 1)}>
+                <Icon name="previous" />
               </button>
-              <button
-                disabled={currentPage === lastPage}
-                onClick={() => setPage(currentPage + 1)}
-              >
-                Next
+              <button aria-label="Next page" disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}>
+                <Icon name="forward" />
               </button>
             </nav>
           )}
         </div>
-        <p>
-          Funding APR annualizes the current hourly rate and can flip. Equity
-          perps have no funding history in Pairwright.
-        </p>
-        <p>
-          Pages follow funding rank. Each page sorts by estimated net APR after
-          live Jupiter quotes at your size and Phoenix taker fees. Spot pairs
-          were price-verified and liquidity recorded on{" "}
-          <time dateTime={SPOT_MAP_BUILT_AT}>
-            {SPOT_MAP_BUILT_AT.slice(0, 10)}
-          </time>
-          .
-        </p>
       </div>
     </section>
   );
