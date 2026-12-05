@@ -41,6 +41,28 @@ export const CARRY_ASSETS: CarryAsset[] = [
   },
 ];
 
+/**
+ * Our lookup table holding Phoenix accounts shared by every trader for the
+ * carry markets (created by spike/create-alt.ts). Saves ~31 bytes per account.
+ */
+export const PHOENIX_LOOKUP_TABLE =
+  process.env.NEXT_PUBLIC_PHOENIX_ALT ?? "F9fFDiK7mXCpvUreM3F6rorU7QbhFsrTWpKT26Sk3H1n";
+
+let phoenixTable: Promise<AddressLookupTableAccount | null> | null = null;
+
+/** Fetched once; [] if the table can't be loaded (transactions still work, just larger). */
+export async function phoenixLookupTables(connection: Connection): Promise<AddressLookupTableAccount[]> {
+  phoenixTable ??= connection
+    .getAddressLookupTable(new PublicKey(PHOENIX_LOOKUP_TABLE))
+    .then((r) => r.value)
+    .catch(() => {
+      phoenixTable = null;
+      return null;
+    });
+  const table = await phoenixTable;
+  return table ? [table] : [];
+}
+
 /** Max wire size of a v0 transaction. */
 export const V0_TX_LIMIT = 1232;
 /** Jupiter route caps tried in order until the whole transaction fits. Negative = direct route only. */
@@ -74,7 +96,7 @@ interface PlanArgs {
   market: MarketInfo;
   perpMark: number;
   slippage?: number;
-  /** Extra lookup tables (e.g. our Phoenix table) to shrink the transaction. */
+  /** Extra lookup tables; defaults to our Phoenix table. */
   lookupTables?: AddressLookupTableAccount[];
 }
 
@@ -129,7 +151,8 @@ export async function planCarryOpen(
   const limitPrice = args.perpMark * (1 - slippage);
   const perpIx = await marketOrderIx(args.authority, asset.perp, false, units, decimals, limitPrice, false);
 
-  const fitted = await fit(connection, args.authority, args.lookupTables ?? [], (maxAccounts) =>
+  const tables = args.lookupTables ?? (await phoenixLookupTables(connection));
+  const fitted = await fit(connection, args.authority, tables, (maxAccounts) =>
     maxAccounts === ROUTE_LADDER[0]
       ? Promise.resolve(probe)
       : planSwap(connection, {
@@ -167,7 +190,8 @@ export async function planCarryClose(
   const decimals = args.market.baseLotsDecimals;
   const limitPrice = args.perpMark * (1 + slippage);
   const perpIx = await marketOrderIx(args.authority, asset.perp, true, args.shortUnits, decimals, limitPrice, true);
-  const fitted = await fit(connection, args.authority, args.lookupTables ?? [], (maxAccounts) =>
+  const tables = args.lookupTables ?? (await phoenixLookupTables(connection));
+  const fitted = await fit(connection, args.authority, tables, (maxAccounts) =>
     planSwap(connection, {
       inputMint: asset.spotMint, outputMint: USDC_MINT, amount: args.spotAmount, user: args.authority,
       slippageBps: Math.round(slippage * 10_000), maxAccounts,
