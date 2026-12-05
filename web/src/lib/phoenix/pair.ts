@@ -25,7 +25,7 @@ export function openingBudget(freeCollateral: number) {
 }
 
 const COMPUTE_UNITS_PER_LEG = 300_000;
-const PRIORITY_MICRO_LAMPORTS = 50_000;
+export const PRIORITY_MICRO_LAMPORTS = 50_000;
 /** Instructions placed before the legs (CU limit + CU price). */
 const LEG_IX_OFFSET = 2;
 

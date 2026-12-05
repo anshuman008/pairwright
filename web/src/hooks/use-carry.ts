@@ -4,7 +4,7 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { addCarry, CARRY_EVENT, carryStorageKey, listCarry, markCarryClosed, type CarryRecord } from "@/lib/carry-store";
-import { loadAccount, type AccountState } from "@/lib/phoenix/account";
+import { loadAccount } from "@/lib/phoenix/account";
 import { CARRY_ASSETS, carryApr, planCarryClose, planCarryOpen, type CarryAsset, type CarryPlan } from "@/lib/phoenix/carry";
 import { getMarks, loadMarkets, type MarketInfo } from "@/lib/phoenix/markets";
 import { confirm, DEFAULT_SLIPPAGE, simulate } from "@/lib/phoenix/pair";
@@ -130,7 +130,7 @@ const marketsBySymbol = () =>
     }));
 
 /** Raw spot amount the owner gained in a confirmed transaction (post - pre token balance). */
-async function spotReceived(connection: Connection, signature: string, owner: string, mint: string): Promise<bigint | null> {
+export async function spotReceived(connection: Connection, signature: string, owner: string, mint: string): Promise<bigint | null> {
   const tx = await connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
   const meta = tx?.meta;
   if (!meta) return null;
@@ -142,7 +142,7 @@ async function spotReceived(connection: Connection, signature: string, owner: st
 }
 
 /** Raw spot balance held by the owner for a mint. */
-async function spotBalance(connection: Connection, owner: string, mint: string): Promise<bigint> {
+export async function spotBalance(connection: Connection, owner: string, mint: string): Promise<bigint> {
   const { value } = await connection.getParsedTokenAccountsByOwner(new PublicKey(owner), { mint: new PublicKey(mint) });
   return value.reduce((s, a) => s + BigInt(a.account.data.parsed.info.tokenAmount.amount as string), ZERO);
 }
@@ -239,55 +239,59 @@ export function useCarryTrade() {
    * Close: sell min(recorded, held) spot and buy back min(recorded, current) short,
    * so manual changes elsewhere can't flip a position or oversell.
    */
-  const close = useCallback(
-    async (record: CarryRecord, account: AccountState, slippage = DEFAULT_SLIPPAGE) => {
-      if (!publicKey) throw new Error("Connect a wallet first");
-      const authority = publicKey.toBase58();
-      const asset = CARRY_ASSETS.find((a) => a.id === record.assetId);
-      if (!asset) throw new Error(`Unknown carry asset ${record.assetId}`);
-      try {
-        setState({ stage: "quoting" });
-        const [markets, marks, held] = await Promise.all([
-          marketsBySymbol(),
-          getMarks([asset.perp]),
-          spotBalance(connection, authority, asset.spotMint),
-        ]);
-        const pos = account.positions.find((p) => p.symbol === asset.perp);
-        const shortUnits = pos && pos.units < 0 ? Math.min(record.shortUnits, -pos.units) : 0;
-        const purchased = record.spotConfirmed
-          ? BigInt(record.spotAmount)
-          : await spotReceived(connection, record.openSig, authority, asset.spotMint);
-        if (purchased == null || purchased <= ZERO) {
-          throw new Error("Could not verify the original spot purchase. Retry when its confirmed transaction is available.");
-        }
-        const reviewedCap = BigInt(record.spotAmount);
-        const available = purchased < held ? purchased : held;
-        const spotAmount = available < reviewedCap ? available : reviewedCap;
-        if (shortUnits <= 0 || spotAmount <= ZERO) {
-          setState({
-            stage: "failed",
-            error: `Nothing to close as a pair: ${shortUnits <= 0 ? `no ${asset.perp} short on Phoenix` : `no ${asset.label} in this wallet`}. Manage the remaining leg directly.`,
-          });
-          return;
-        }
-        const plan = await planCarryClose(connection, asset, {
-          authority,
-          market: markets[asset.perp],
-          perpMark: marks[asset.perp],
-          spotAmount,
-          shortUnits,
-          slippage,
-        });
-        const signature = await execute(plan);
-        if (!signature) return;
-        markCarryClosed(authority, record.id, signature);
-        setState({ stage: "confirmed", plan, signature });
-      } catch (e) {
-        setState((s) => ({ ...s, stage: "failed", error: String((e as Error)?.message ?? e) }));
-      }
-    },
-    [connection, execute, publicKey],
-  );
+  const quoteClose = useCallback(async (record: CarryRecord, slippage = DEFAULT_SLIPPAGE) => {
+    if (!publicKey) throw new Error("Connect a wallet first");
+    const authority = publicKey.toBase58();
+    const asset = CARRY_ASSETS.find(a => a.id === record.assetId);
+    if (!asset) throw new Error("Unknown carry asset.");
+    const [markets, marks, held, account] = await Promise.all([
+      marketsBySymbol(),
+      getMarks([asset.perp]),
+      spotBalance(connection, authority, asset.spotMint),
+      loadAccount(authority),
+    ]);
+    const pos = account.positions.find((p) => p.symbol === asset.perp);
+    const shortUnits = pos && pos.units < 0 ? Math.min(record.shortUnits, -pos.units) : 0;
+    const purchased = record.spotConfirmed
+      ? BigInt(record.spotAmount)
+      : await spotReceived(connection, record.openSig, authority, asset.spotMint);
+    if (purchased == null || purchased <= ZERO) {
+      throw new Error("Could not verify the original spot purchase. Retry when its confirmed transaction is available.");
+    }
+    // The exact verified amount is displayed in the close preview before signing.
+    const spotAmount = purchased < held ? purchased : held;
+    if (shortUnits <= 0 || spotAmount <= ZERO) {
+      throw new Error("One leg is empty. Manage the remaining leg directly.");
+    }
+    return planCarryClose(connection, asset, {
+      authority,
+      market: markets[asset.perp],
+      perpMark: marks[asset.perp],
+      spotAmount,
+      shortUnits,
+      slippage,
+    });
+  }, [connection, publicKey]);
 
-  return { state, quote, open, close, reset };
+  const close = useCallback(async (record: CarryRecord, plan: CarryPlan) => {
+    if (!publicKey) throw new Error("Connect a wallet first");
+    const authority = publicKey.toBase58();
+    try {
+      const fresh = await loadAccount(authority);
+      const pos = fresh.positions.find(p => p.symbol === record.shortSymbol);
+      if (!plan.tx.message.staticAccountKeys[0].equals(publicKey) || plan.short.symbol !== record.shortSymbol ||
+          !pos || -pos.units + 1e-9 < plan.short.units ||
+          await connection.getBlockHeight("confirmed") >= plan.lastValidBlockHeight) {
+        throw new Error("The reviewed close expired or the hedge changed. Review a fresh quote.");
+      }
+      const signature = await execute(plan);
+      if (!signature) return;
+      markCarryClosed(authority, record.id, signature);
+      setState({stage: "confirmed", plan, signature});
+    } catch (e) {
+      setState(s => ({...s, stage: "failed", error: e instanceof Error ? e.message : String(e)}));
+    }
+  }, [connection, publicKey, execute]);
+
+  return { state, quote, quoteClose, open, close, reset };
 }

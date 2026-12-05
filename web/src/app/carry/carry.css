@@ -104,3 +104,25 @@
 .carry-page .positionmetrics dd {
   text-align: left;
 }
+.carry-replay-link {margin: 0 0 18px}
+.replay-page {max-width: 1250px}
+.replay-page .intro {max-width: 70ch; color: var(--muted); margin-bottom: 22px}
+.replay-grid {display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start}
+.replay-panel {padding: clamp(16px, 2.4vw, 28px)}
+.replay-panel h2 {font-size: 19px; margin-bottom: 14px}
+.replay-panel .details {margin: 12px 0}
+.replay-panel input:not([type=range]), .alert-controls input {width: 110px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; font: inherit}
+.budget {display: flex; align-items: center; gap: 12px}
+.replay-totals {display:flex; flex-wrap:wrap; gap:28px; margin:24px 0 8px}
+.replay-totals strong {display:block; font: 600 28px var(--mono)}
+.replay-chart {display: block; width:100%; margin-top: 12px}
+.scrub {display:block; margin:18px 0; font:12px var(--mono)}
+.scrub input {display:block; width:100%; margin-top:12px; accent-color:var(--blue)}
+.jump, .alert-controls {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+.replay-method {margin:16px 0; color:var(--muted)}
+.replay-method summary {color:var(--text); cursor:pointer}
+.replay-method p {margin:10px 0; max-width:90ch}
+.replay-method a {color:var(--blue)}
+.live-exit, .margin-alert {border-top:1px solid var(--line); padding-top:14px; margin:16px 0}
+.alert-controls {margin:10px 0}
+@media(max-width:800px){.replay-grid{grid-template-columns:1fr}}

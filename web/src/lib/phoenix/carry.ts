@@ -6,7 +6,7 @@
 import { AddressLookupTableAccount, Connection, PublicKey, VersionedTransaction } from "@solana/web3.js";
 import { planSwap, USDC_MINT, type SwapPlan } from "../jupiter";
 import type { MarketInfo } from "./markets";
-import { buildTx, DEFAULT_SLIPPAGE, floorTo, LegTooSmallError, marketOrderIx, txBytes } from "./pair";
+import { buildTx, DEFAULT_SLIPPAGE, floorTo, LegTooSmallError, PRIORITY_MICRO_LAMPORTS, marketOrderIx, txBytes } from "./pair";
 
 export interface CarryAsset {
   id: string;
@@ -68,6 +68,8 @@ export const V0_TX_LIMIT = 1232;
 /** Jupiter route caps tried in order until the whole transaction fits. Negative = direct route only. */
 const ROUTE_LADDER = [64, 40, 30, 20, -20];
 const CARRY_COMPUTE_UNITS = 600_000;
+// One signature at the current 5,000-lamport base fee plus the requested CU budget.
+export const estimatedCarryFeeLamports = 5000 + Math.ceil(CARRY_COMPUTE_UNITS * PRIORITY_MICRO_LAMPORTS / 1e6);
 /** Instructions before the swap: CU limit + CU price. */
 export const CARRY_IX_OFFSET = 2;
 

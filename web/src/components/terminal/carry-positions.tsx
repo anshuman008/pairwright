@@ -1,14 +1,15 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CARRY_ASSETS,
   useCarryPositions,
-  useCarryYield,
   type CarryRecord,
   type CarryAsset,
 } from "@/hooks/use-carry";
-import { CarryReview, quantity, spotUnits } from "./carry-review";
-import { accountIssue, Row, usd, usePhoenixAccount, useQuotes } from "./shared";
+import { MarginAlert } from "./margin-alert";
+import { CarryMonitor } from "./carry-monitor";
+import { CarryReview } from "./carry-review";
+import { accountIssue, usePhoenixAccount } from "./shared";
 
 function PositionCard({
   record,
@@ -21,15 +22,21 @@ function PositionCard({
   onClose: () => void;
   issue: string;
 }) {
-  const { fundingApr } = useCarryYield(asset);
-  const { marks, fresh, asOf } = useQuotes([asset.perp]);
-  const elapsedYears = Math.max(0, asOf - record.createdAt) / (365 * 86400000);
-  const estimate =
-    fresh && fundingApr != null
-      ? record.shortUnits * marks[asset.perp] * fundingApr * elapsedYears
-      : null;
+  const { authority } = usePhoenixAccount();
+  useEffect(() => {
+    const el = document.getElementById("carry-" + record.id);
+    if (el && location.hash === "#" + el.id) {
+      el.scrollIntoView({ block: "center" });
+      el.querySelector("button")?.focus({ preventScroll: true });
+    }
+  }, [record.id]);
+  useEffect(() => {
+    if (issue || location.hash !== "#review-" + record.id) return;
+    history.replaceState(history.state, "", "#carry-" + record.id);
+    onClose();
+  }, [issue, record.id, onClose]);
   return (
-    <article className="panel positioncard">
+    <article id={"carry-" + record.id} className="panel positioncard">
       <div className="between">
         <div>
           <h3>
@@ -40,27 +47,13 @@ function PositionCard({
           </p>
         </div>
         <button className="outline" disabled={!!issue} onClick={onClose}>
-          Close carry
+          Review close
         </button>
       </div>
-      <dl className="positionmetrics">
-        <Row
-          label={
-            record.spotConfirmed ? "Spot bought" : "Spot bought (estimated)"
-          }
-        >
-          {spotUnits(record.spotAmount, asset)} {asset.label}
-        </Row>
-        <Row label="Short opened">
-          {quantity(record.shortUnits)} {asset.perp}
-        </Row>
-        <Row label="Entry perp mark">{usd(record.entryPerpMark)}</Row>
-        <Row label="Estimated funding since open">{usd(estimate, true)}</Row>
-      </dl>
-      <p className="accountnote">
-        Estimate applies the current funding rate and mark to the recorded short
-        over its time open.
-      </p>
+      <CarryMonitor record={record} asset={asset} />
+      {authority && (
+        <MarginAlert authority={authority} record={record} onReview={onClose} />
+      )}
       {issue && <p className="notice">{issue}</p>}
     </article>
   );

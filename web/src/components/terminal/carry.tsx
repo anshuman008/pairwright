@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import {
   CARRY_ASSETS,
@@ -56,6 +57,7 @@ export function Carry() {
         <h1>Cash &amp; carry</h1>
         <span className="feed">JUPITER × PHOENIX</span>
       </div>
+      <p className="carry-replay-link"><Link className="all" href="/replay">Replay a week of JitoSOL carry without a wallet →</Link></p>
       <div className="layout">
         <section className="panel">
           <div className="carry-picker" aria-label="Carry asset">
