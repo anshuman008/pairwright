@@ -925,7 +925,6 @@ body:has(dialog[open]) {
   overflow-wrap: anywhere;
 }
 .reviewleg,
-.galleryrow,
 .otherrow {
   border-bottom: 1px solid var(--line);
   padding: 14px 0;
@@ -939,27 +938,11 @@ body:has(dialog[open]) {
 .outline {
   padding: 8px 12px;
 }
-.galleryrow,
 .marketrow {
   display: flex;
   text-align: left;
   width: 100%;
 }
-.galleryrow {
-  flex-direction: column;
-  gap: 6px;
-}
-.galleryrow:first-child {
-  padding-top: 0;
-}
-.galleryrow:last-child {
-  border: 0;
-}
-.idea-sides {
-  display: flex;
-  gap: 16px;
-}
-.galleryrow:not(:disabled):hover { background: var(--inset); }
 .pendingbar {
   position: fixed;
   bottom: 16px;

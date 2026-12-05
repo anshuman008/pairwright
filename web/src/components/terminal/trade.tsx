@@ -301,6 +301,7 @@ export function Trade() {
         </aside>
         <Ideas
           markets={catalog.bySymbol}
+          loading={catalog.loading}
           onLoad={(next) => {
             update(next);
             requestAnimationFrame(() => {

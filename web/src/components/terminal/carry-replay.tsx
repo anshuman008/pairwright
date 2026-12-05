@@ -287,59 +287,63 @@ export function CarryReplay() {
               </p>
             </section>
           </div>
-          <section className="replay-events" aria-label="Replay events">
-            <div className="between">
-              <h2>Replay events</h2>
-              <small>JitoSOL / SOL</small>
-            </div>
-            <div className="event-table">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Event</th>
-                    <th>Time (UTC)</th>
-                    <th>Free margin</th>
-                    <th className="event-threshold">Threshold</th>
-                    <th aria-label="Inspect event" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {events
-                    .filter((e) => e.hour >= 0)
-                    .sort((a, b) => a.hour - b.hour)
-                    .map((e) => (
+          <section className="replay-events" aria-labelledby="events-heading">
+            <header className="events-heading">
+              <h2 id="events-heading">Replay events</h2>
+              <span className="events-market">JitoSOL <span>/</span> SOL</span>
+            </header>
+            <table className="events-ledger" aria-labelledby="events-heading">
+              <thead>
+                <tr>
+                  <th scope="col">Event</th>
+                  <th scope="col" className="event-time">Time (UTC)</th>
+                  <th scope="col" className="event-margin">Free margin</th>
+                  <th scope="col" className="event-condition">Threshold</th>
+                  <th scope="col" aria-label="Inspect event" />
+                </tr>
+              </thead>
+              <tbody>
+                {events
+                  .filter((e) => e.hour >= 0)
+                  .sort((a, b) => a.hour - b.hour)
+                  .map((e) => {
+                    const margin = rows[e.hour].margin;
+                    const status = margin < threshold ? "Below" : margin === threshold ? "At" : "Above";
+                    const timestamp = stamp(e.hour);
+                    const condition = (
+                      <span className="event-status" data-low={margin < threshold}>
+                        {status} {usd(threshold)}
+                      </span>
+                    );
+                    return (
                       <tr key={e.name} data-selected={hour === e.hour}>
-                        <td>
-                          <span className="event-name">
-                            <span
-                              className="event-icon"
-                              data-low={e.hour === breach}
-                            >
-                              <Icon name={e.icon} />
-                            </span>
-                            {e.name}
-                          </span>
+                        <th scope="row">
+                          <div className="event-name">
+                            <span className="event-icon" data-kind={e.icon}><Icon name={e.icon} /></span>
+                            <span>{e.name}<small className="event-compact">{timestamp} UTC</small></span>
+                          </div>
+                        </th>
+                        <td className="event-time">{timestamp}</td>
+                        <td className="event-margin">
+                          {usd(margin)}
+                          <div className="event-compact">{condition}</div>
                         </td>
-                        <td>{stamp(e.hour)}</td>
-                        <td>{usd(rows[e.hour].margin)}</td>
-                        <td className="event-threshold">
-                          {rows[e.hour].margin < threshold ? "Below" : "Above"}{" "}
-                          {usd(threshold)}
-                        </td>
-                        <td>
+                        <td className="event-condition">{condition}</td>
+                        <td className="event-action">
                           <button
-                            className="accent-action event-jump"
+                            className="event-jump"
                             aria-label={"Inspect " + e.name.toLowerCase()}
+                            aria-current={hour === e.hour ? "step" : undefined}
                             onClick={() => inspect(e.hour)}
                           >
-                            <Icon name="launch" />
+                            <Icon name="forward" />
                           </button>
                         </td>
                       </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
+                    );
+                  })}
+              </tbody>
+            </table>
           </section>
           <section className="panel replay-live">
             <div>

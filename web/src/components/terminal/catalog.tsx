@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icon";
 import { useMarks } from "@/hooks/use-phoenix";
 import type { MarketInfo } from "@/lib/phoenix/markets";
@@ -78,11 +78,115 @@ const ideas = [
     "Pair NVIDIA and Microsoft’s accelerator and cloud exposure against a competing chipmaker portfolio.",
   ],
 ];
+function IdeaGallery({
+  markets,
+  loading,
+  available,
+  onLoad,
+  onDismiss,
+}: {
+  markets: Record<string, MarketInfo>;
+  loading: boolean;
+  available: (idea: string[]) => boolean;
+  onLoad: (idea: string[]) => void;
+  onDismiss: () => void;
+}) {
+  const [selected, setSelected] = useState(
+    () => ideas.find(available) ?? ideas[0],
+  );
+  const [showDetail, setShowDetail] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  const choice = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  useEffect(() => {
+    if (!window.matchMedia("(max-width: 640px)").matches) return;
+    if (showDetail) title.current?.focus();
+    else if (returning.current) choice.current?.focus();
+  }, [showDetail]);
+
+  return (
+    <Dialog title="Pair ideas" className="ideas-dialog" onDismiss={onDismiss}>
+      <div className="idea-browser" data-detail={showDetail}>
+        <div className="idea-choices" role="group" aria-label="Trading ideas">
+          {ideas.map((idea) => (
+            <button
+              key={idea[0]}
+              className="idea-choice"
+              ref={idea === selected ? choice : undefined}
+              aria-pressed={idea === selected}
+              onClick={() => {
+                setSelected(idea);
+                setShowDetail(true);
+              }}
+            >
+              <span>
+                {idea[0]}
+                <small>
+                  {idea[1].replaceAll(" ", " + ")} /{" "}
+                  {idea[2].replaceAll(" ", " + ")}
+                </small>
+              </span>
+              <Icon name="forward" />
+            </button>
+          ))}
+        </div>
+        <section className="idea-preview" aria-labelledby="idea-preview-title">
+          <button
+            className="idea-back"
+            onClick={() => {
+              returning.current = true;
+              setShowDetail(false);
+            }}
+          >
+            <Icon name="previous" /> All ideas
+          </button>
+          <div className="idea-preview-body">
+            <h3 id="idea-preview-title" tabIndex={-1} ref={title}>
+              {selected[0]}
+            </h3>
+            <p>{selected[4]}</p>
+            <div className="idea-legs">
+              {(["long", "short"] as const).map((side, i) => (
+                <div className="idea-leg" key={side}>
+                  <SideLabel side={side} />
+                  {selected[i + 1].split(" ").map((symbol) => (
+                    <span className="idea-asset" key={symbol}>
+                      <Logo market={markets[symbol]} symbol={symbol} />
+                      <strong>{symbol}</strong>
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+          <footer className="idea-preview-foot">
+            <button
+              className="btn silver"
+              disabled={!available(selected)}
+              onClick={() => onLoad(selected)}
+            >
+              {available(selected) ? (
+                <>
+                  Load pair <Icon name="next" />
+                </>
+              ) : (
+                loading ? "Loading markets…" : "Market unavailable"
+              )}
+            </button>
+          </footer>
+        </section>
+      </div>
+    </Dialog>
+  );
+}
+
 export function Ideas({
   markets,
+  loading,
   onLoad,
 }: {
   markets: Record<string, MarketInfo>;
+  loading: boolean;
   onLoad: (legs: DraftLeg[]) => void;
 }) {
   const [gallery, setGallery] = useState(false);
@@ -111,7 +215,7 @@ export function Ideas({
       <div className="between">
         <h2 className="sectiontitle">Pair ideas</h2>
         <button className="all" onClick={() => setGallery(true)}>
-          View all 10 <Icon name="next" />
+          View all {ideas.length} <Icon name="next" />
         </button>
       </div>
       <div className="cards">
@@ -141,38 +245,13 @@ export function Ideas({
         ))}
       </div>
       {gallery && (
-        <Dialog title="Pair ideas" onDismiss={() => setGallery(false)}>
-          <div className="gallery">
-            {ideas.map((idea) => (
-              <button
-                className="galleryrow"
-                key={idea[0]}
-                disabled={!available(idea)}
-                onClick={() => load(idea)}
-              >
-                <strong>{idea[0]}</strong>
-                <span className="idea-sides">
-                  {(["long", "short"] as const).map((side, i) => (
-                    <span key={side}>
-                      <SideLabel side={side} />{" "}
-                      {idea[i + 1].replaceAll(" ", " + ")}
-                    </span>
-                  ))}
-                </span>
-                <span className="muted">{idea[4]}</span>
-                <span className="all">
-                  {available(idea) ? (
-                    <>
-                      Load pair <Icon name="launch" />
-                    </>
-                  ) : (
-                    "Market unavailable"
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
-        </Dialog>
+        <IdeaGallery
+          markets={markets}
+          loading={loading}
+          available={available}
+          onLoad={load}
+          onDismiss={() => setGallery(false)}
+        />
       )}
     </section>
   );
