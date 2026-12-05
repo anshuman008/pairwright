@@ -1,7 +1,7 @@
 // Carry Scanner: every Phoenix perp with a price-verified Solana spot token,
 // ranked by current funding, then costed at the user's size with real Jupiter
 // quotes so thin markets fall out on net yield, not headline funding.
-import { quoteSwap, USDC_MINT } from "../jupiter";
+import { quoteSwap, SOL_MINT, USDC_MINT } from "../jupiter";
 import { CARRY_ASSETS, type CarryAsset } from "./carry";
 import type { MarketStats } from "./markets";
 import spotMap from "./spot-map.json";
@@ -34,8 +34,12 @@ export function carryAssetFor(m: SpotMarket): CarryAsset {
   };
 }
 
+// Jupiter unwraps native SOL, while carry records track SPL token balances.
+export const scannerSupports = (market: SpotMarket) =>
+  market.perp !== "SOL" && market.spotMint !== SOL_MINT;
+
 const assetsById = new Map(
-  [...CARRY_ASSETS, ...SPOT_MARKETS.map(carryAssetFor)].map(asset => [asset.id, asset]),
+  [...CARRY_ASSETS, ...SPOT_MARKETS.filter(scannerSupports).map(carryAssetFor)].map(asset => [asset.id, asset]),
 );
 
 export function resolveCarryAsset(id: string) {
