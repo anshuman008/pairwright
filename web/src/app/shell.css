@@ -1,0 +1,231 @@
+body {
+  font-family: "DM Sans Variable", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.pw-shell {
+  display: grid;
+  grid-template-columns: clamp(172px, 15vw, 212px) minmax(0, 1fr);
+  gap: clamp(16px, 2vw, 30px);
+  max-width: 1700px;
+  min-height: 100dvh;
+  margin: auto;
+  padding: 16px clamp(16px, 2vw, 32px) 20px 14px;
+}
+.site-content {
+  min-width: 0;
+}
+.site-content .workspace {
+  padding: 0;
+  max-width: none;
+}
+.site-rail {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 34px);
+  min-height: 360px;
+  background: linear-gradient(148deg, #272729, #141517 42%, #0e1011);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.site-rail .brand {
+  padding: 18px 16px;
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+  font-weight: 560;
+  font-size: 22px;
+}
+.site-rail .logo {
+  color: inherit;
+}
+.terminal-icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.site-rail nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: auto;
+  padding: 14px 9px;
+}
+.site-rail nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+.site-rail nav a:hover {
+  background: #ffffff08;
+}
+.site-rail nav a[aria-current="page"] {
+  color: var(--text);
+  border-color: #2e2f32;
+  background: linear-gradient(#27282a, #1d1e20);
+}
+.rail-account {
+  display: grid;
+  gap: 8px;
+  margin: auto 14px 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.rail-account .wallet {
+  font:
+    500 13px "DM Sans Variable",
+    sans-serif;
+  justify-content: center;
+  min-height: 37px;
+  background: linear-gradient(#262729, #1b1c1e);
+  color: var(--text);
+}
+.rail-network,
+.rail-status {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pw-shell .top {
+  min-height: 44px;
+  margin: 3px 0 17px;
+}
+.pw-shell .top h1 {
+  font-weight: 490;
+  letter-spacing: -0.04em;
+}
+.pw-shell .panel,
+.pw-shell .card {
+  border-radius: 14px;
+  background: linear-gradient(170deg, #171719, #0e1011);
+  box-shadow: inset 0 1px 0 #ffffff03;
+}
+.pw-shell .cta,
+.btn.silver {
+  background: linear-gradient(165deg, #fff, #e7e7e8 55%, #bfbfc2);
+  color: #151517;
+  border: 1px solid #d1d1d3;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px #fff;
+  font-weight: 550;
+}
+.pw-shell .cta:hover:enabled,
+.btn.silver:hover {
+  background: #fff;
+  color: #111;
+}
+.pw-shell .cta:disabled {
+  opacity: 0.45;
+}
+.pw-shell .value,
+.pw-shell .stats b,
+.pw-shell .summary strong {
+  font-family: inherit;
+  font-weight: 430;
+  letter-spacing: -0.045em;
+}
+.pw-shell .k {
+  letter-spacing: 0.015em;
+}
+.pw-shell .leg,
+.pw-shell .carry-choice,
+.pw-shell .reviewleg {
+  border-radius: 9px;
+}
+.pw-shell .wallet:focus-visible,
+.pw-shell a:focus-visible,
+.pw-shell button:focus-visible {
+  outline: 2px solid #eaeaec;
+  outline-offset: 3px;
+}
+@media (max-width: 1040px) {
+  .pw-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 14px 16px;
+  }
+  .site-rail {
+    position: static;
+    min-height: 0;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 5px 9px;
+  }
+  .site-rail .brand {
+    padding: 5px 8px;
+    border: 0;
+  }
+  .site-rail nav {
+    flex-direction: row;
+    order: 0;
+    width: auto;
+    align-items: center;
+    padding: 3px 8px;
+    height: auto;
+  }
+  .rail-account {
+    padding: 0;
+    margin: 0 0 0 auto;
+    border: 0;
+  }
+  .rail-status,
+  .rail-network {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .pw-shell {
+    padding: 8px 10px 16px;
+    gap: 9px;
+  }
+  .site-rail {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 4px;
+    padding: 6px;
+  }
+  .site-rail .brand {
+    font-size: 20px;
+  }
+  .site-rail .brand svg {
+    width: 25px;
+  }
+  .rail-account {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .site-rail nav {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 0;
+    gap: 3px;
+  }
+  .site-rail nav a {
+    justify-content: center;
+    padding: 7px 1px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .site-rail nav .terminal-icon {
+    width: 14px;
+    height: 14px;
+  }
+  .pw-shell .top {
+    margin-bottom: 11px;
+  }
+  .pw-shell .panel,
+  .pw-shell .card {
+    border-radius: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-rail nav a {
+    transition: none;
+  }
+}

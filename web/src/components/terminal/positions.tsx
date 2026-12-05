@@ -62,13 +62,13 @@ export function Positions() {
         <h1>Positions</h1>
         <span className="feed">PHOENIX PERPS</span>
       </div>
-      <div className="panel summary">
+      <div className="summary">
         {[
           ["Account collateral", usd(account?.collateralUsd)],
           ["Free collateral", usd(account?.withdrawableUsd)],
           ["Open pairs on this device", authority ? pairs.length : "—"],
         ].map(([label, value]) => (
-          <div key={label}>
+          <div className="panel" key={label}>
             <span className="k">{label}</span>
             <strong className="value">{value}</strong>
           </div>

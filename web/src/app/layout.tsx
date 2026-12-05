@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/dm-sans/wght.css";
 import "./globals.css";
+import "./shell.css";
 import { Providers } from "@/components/providers";
-import { Header } from "@/components/terminal/header";
+import { TerminalShell } from "@/components/terminal/header";
 import { AccountProvider } from "@/components/terminal/shared";
 
 import { ExecutionProvider } from "@/components/terminal/execution";
@@ -18,8 +20,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Providers>
           <AccountProvider>
             <ExecutionProvider>
-              <Header />
-              {children}
+              <TerminalShell>{children}</TerminalShell>
             </ExecutionProvider>
           </AccountProvider>
         </Providers>
