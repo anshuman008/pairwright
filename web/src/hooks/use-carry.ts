@@ -4,6 +4,7 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { addCarry, CARRY_EVENT, carryStorageKey, listCarry, markCarryClosed, type CarryRecord } from "@/lib/carry-store";
+import { loadFundingHistory } from "@/lib/phoenix/funding-history";
 import { loadAccount } from "@/lib/phoenix/account";
 import { CARRY_ASSETS, carryApr, planCarryClose, planCarryOpen, type CarryAsset, type CarryPlan } from "@/lib/phoenix/carry";
 import { getMarks, loadMarkets, type MarketInfo } from "@/lib/phoenix/markets";
@@ -61,34 +62,36 @@ export function useCarryYield(asset: CarryAsset): CarryYield {
   return { fundingApr, holdApr, totalApr, dailyUsd: (usd) => (usd * totalApr) / 365 };
 }
 
-export interface FundingHistory {
-  source: string;
-  range: [string, string];
-  /** [day, avg APR %, observations]; positive = longs pay shorts. */
-  series: Record<string, [string, number, number][]>;
-}
-let historyPromise: Promise<FundingHistory | null> | null = null;
-
-/** Daily Phoenix funding history (exported snapshot; covers limited days, see `range`). */
+/** Settled Phoenix funding for the last 30 completed UTC days. */
 export function useFundingHistory(symbol: string) {
-  const [data, setData] = useState<FundingHistory | null>(null);
+  const [result, setResult] = useState<{
+    symbol: string;
+    history?: Awaited<ReturnType<typeof loadFundingHistory>>;
+    failed: boolean;
+  }>();
   useEffect(() => {
-    let alive = true;
-    historyPromise ??= fetch("/data/phoenix-funding-daily.json")
-      .then((r) => r.json() as Promise<FundingHistory>)
-      .catch(() => {
-        historyPromise = null;
-        return null;
-      });
-    historyPromise.then((d) => alive && setData(d));
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function read() {
+      try {
+        const history = await loadFundingHistory(symbol);
+        if (active) setResult({ symbol, history, failed: false });
+      } catch {
+        if (active) setResult((previous) => ({
+          symbol,
+          history: previous?.symbol === symbol ? previous.history : undefined,
+          failed: true,
+        }));
+      }
+      if (active) timer = setTimeout(read, 5 * 60_000);
+    }
+    void read();
     return () => {
-      alive = false;
+      active = false;
+      clearTimeout(timer);
     };
-  }, []);
-  const days = data?.series[symbol] ?? [];
-  const avgApr = days.length ? days.reduce((s, d) => s + d[1], 0) / days.length / 100 : null;
-  const positiveShare = days.length ? days.filter((d) => d[1] > 0).length / days.length : null;
-  return { days, avgApr, positiveShare, source: data?.source ?? null, loaded: data !== null };
+  }, [symbol]);
+  return result?.symbol === symbol ? result : undefined;
 }
 
 // ---------- locally tracked carry positions ----------
