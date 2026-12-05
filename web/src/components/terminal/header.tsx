@@ -36,6 +36,7 @@ export function Header() {
         <nav aria-label="Main">
           {[
             ["/", "Trade"],
+            ["/carry", "Carry"],
             ["/positions", "Positions"],
           ].map(([href, title]) => (
             <Link
