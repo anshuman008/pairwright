@@ -29,6 +29,8 @@ interface RawMarket {
   baseLotsDecimals: number;
   takerFee: number;
   leverageTiers: { maxLeverage: number }[];
+  /** Only tradable from an isolated subaccount; Pairwright trades cross-margin. */
+  isolatedOnly?: boolean;
   commodityMetadata?: {
     isAfterHours?: boolean;
     afterHoursRadius?: { ui?: string };
@@ -50,7 +52,10 @@ function toAssetClass(v: string | null | undefined): AssetClass {
 
 export async function loadMarkets(): Promise<MarketInfo[]> {
   const { markets } = await getJson<{ markets: RawMarket[] }>("/v1/view/exchange");
+  // Pairwright trades from the cross-margin account, which Phoenix rejects
+  // on isolated-only markets (0x4006), so those markets are not offered.
   return markets
+    .filter((m) => !m.isolatedOnly)
     .map((m) => {
       const maxLeverage = Math.max(...m.leverageTiers.map((t) => t.maxLeverage), 1);
       const isAfterHours = Boolean(m.commodityMetadata?.isAfterHours);
