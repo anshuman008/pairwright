@@ -58,13 +58,15 @@ export interface ScanRow {
 /** Markets where the short currently earns, best first. */
 export function rankCarry(
   stats: Record<string, MarketStats>,
-  opts: { minLiquidityUsd?: number; minFundingApr?: number } = {},
+  opts: { minLiquidityUsd?: number; minFundingApr?: number; tradable?: Record<string, unknown> } = {},
 ): ScanRow[] {
   const minLiq = opts.minLiquidityUsd ?? 50_000;
   const minApr = opts.minFundingApr ?? 0;
   return SCANNER_MARKETS.flatMap((market) => {
     const st = stats[market.perp];
     if (!st || market.listedLiquidityUsd < minLiq) return [];
+    // Skip markets the catalog leaves out (isolated-only) once it has loaded.
+    if (opts.tradable && Object.keys(opts.tradable).length && !opts.tradable[market.perp]) return [];
     const fundingApr = st.fundingDailyRate * 365;
     return fundingApr > minApr ? [{ market, fundingApr, mark: st.mark, volume24hUsd: st.volume24hUsd }] : [];
   }).sort((a, b) => b.fundingApr - a.fundingApr);

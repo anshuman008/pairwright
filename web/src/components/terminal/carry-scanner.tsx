@@ -41,7 +41,7 @@ export function CarryScanner({ selectedMarket, onTrade }: Props) {
     Math.round(size * 1e6) > 0 &&
     Number.isSafeInteger(Math.round(size * 1e6));
   // Default floor ($50k listed spot liquidity) keeps untradeable pools off the board.
-  const ranked = rankCarry(stats);
+  const ranked = rankCarry(stats, { tradable: bySymbol });
   const lastPage = Math.max(0, Math.ceil(ranked.length / PAGE_SIZE) - 1);
   const currentPage = Math.min(page, lastPage);
   const start = currentPage * PAGE_SIZE;
