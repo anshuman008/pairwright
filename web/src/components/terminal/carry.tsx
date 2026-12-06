@@ -113,7 +113,7 @@ export function Carry() {
         </button>
         <div id="scanner-body" hidden={!scannerOpen}>
           <CarryScanner
-            selectedMarket={base}
+            selectedMarket={asset}
             onTrade={(market, size) => {
               setBase(carryAssetFor(market));
               setHedge(null);
