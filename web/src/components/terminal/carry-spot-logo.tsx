@@ -10,7 +10,11 @@ import tokenIcons from "./carry-spot-icons.json";
 // Spot artwork from Jupiter token metadata, keyed by mint to distinguish wrappers.
 const icons: Readonly<Record<string, string>> = tokenIcons;
 
-export function CarrySpotLogo({ mint, symbol, market }: {
+export function CarrySpotLogo({
+  mint,
+  symbol,
+  market,
+}: {
   mint: string;
   symbol: string;
   market?: MarketInfo;
@@ -19,7 +23,16 @@ export function CarrySpotLogo({ mint, symbol, market }: {
   const preset = CARRY_ASSETS.find((asset) => asset.spotMint === mint);
   const src = preset ? `/assets/${preset.id}.webp` : icons[mint];
   return src && src !== failed ? (
-    <Image className="carry-spot-logo" src={src} width={40} height={40} alt=""
-      unoptimized onError={() => setFailed(src)} />
-  ) : <Logo symbol={symbol} market={market} />;
+    <Image
+      className="carry-spot-logo"
+      src={src}
+      width={40}
+      height={40}
+      alt=""
+      unoptimized
+      onError={() => setFailed(src)}
+    />
+  ) : (
+    <Logo symbol={symbol} market={market} />
+  );
 }

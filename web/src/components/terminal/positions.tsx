@@ -225,7 +225,7 @@ export function Positions() {
           })
         )}
       </section>
-      <CarryPositions key={authority ?? "disconnected"} />
+      <CarryPositions markets={bySymbol} key={authority ?? "disconnected"} />
       <section className="position-section">
         <h2 className="sectiontitle">Other Phoenix positions</h2>
         <div className="panel other">

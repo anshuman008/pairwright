@@ -3,11 +3,7 @@ import Link from "next/link";
 import { CarrySpotLogo } from "./carry-spot-logo";
 import { Icon } from "./icon";
 import { useEffect, useState } from "react";
-import {
-  CARRY_ASSETS,
-  useCarryYield,
-  useJitoApy,
-} from "@/hooks/use-carry";
+import { CARRY_ASSETS, useCarryYield, useJitoApy } from "@/hooks/use-carry";
 import { useMarketStats, useMarkets } from "@/hooks/use-phoenix";
 import { CarryHistory, percent } from "./carry-history";
 import { CarryPositions } from "./carry-positions";
@@ -24,8 +20,8 @@ import { CarryTicket } from "./carry-ticket";
 import { Logo, usd, usePhoenixAccount, useQuotes } from "./shared";
 
 export function Carry() {
-  // `base` is the spot asset; `hedge` optionally swaps its own perp for another one.
   const [scannerOpen, setScannerOpen] = useState(false);
+  // The base asset identifies the spot holding even when its hedge changes.
   const [base, setBase] = useState(CARRY_ASSETS[0]);
   const [hedge, setHedge] = useState<string | null>(null);
   const [hedgeExisting, setHedgeExisting] = useState(false);
@@ -44,16 +40,25 @@ export function Carry() {
     setHedge(query.get("hedge"));
     if (size > 0) setAmount(String(size));
   }, []);
-  const spot = base.id === "jitosol"
-    ? undefined
-    : SPOT_MARKETS.find((m) => m.perp === base.perp && m.spotMint === base.spotMint);
-  const asset = spot && hedge && hedge !== base.perp ? hedgedAsset(spot, hedge) : base;
+  const spot =
+    base.id === "jitosol"
+      ? undefined
+      : SPOT_MARKETS.find(
+          (m) => m.perp === base.perp && m.spotMint === base.spotMint,
+        );
+  const asset =
+    spot && hedge && hedge !== base.perp ? hedgedAsset(spot, hedge) : base;
   const crossHedge = asset !== base;
   const hedgeChoices = spot
-    ? [...new Set([spot.perp, ...HEDGE_PERPS, ...(hedge ? [hedge] : [])])].filter((p) => p === spot.perp || bySymbol[p])
+    ? [
+        ...new Set([spot.perp, ...HEDGE_PERPS, ...(hedge ? [hedge] : [])]),
+      ].filter((p) => p === spot.perp || bySymbol[p])
     : [];
   // What the matching perp long would pay in funding, avoided by holding spot.
-  const longFundingApr = spot && crossHedge ? (stats[spot.perp]?.fundingDailyRate ?? 0) * 365 : null;
+  const spotStats = stats[base.perp];
+  const avoidedApr = spotStats
+    ? Math.max(0, spotStats.fundingDailyRate * 365)
+    : null;
   const rates = useCarryYield(asset);
   const staking = useJitoApy();
   const { fresh } = useQuotes([asset.perp]);
@@ -84,24 +89,42 @@ export function Carry() {
           <Icon name="history" />
           7-day replay
         </Link>
-        <p className="carry-subtitle">Solana spot paired with a Phoenix perpetual.</p>
+        <p className="carry-subtitle">
+          Solana spot paired with a Phoenix perpetual.
+        </p>
       </div>
       <section className="panel carry-browser" aria-label="Market discovery">
-        <button className="carry-browse" aria-expanded={scannerOpen} aria-controls="scanner-body"
-          onClick={() => setScannerOpen(!scannerOpen)}>
-          <span className="browse-icon"><Icon name="search" /></span>
-          <span><strong>Carry scanner</strong><small>Compare net APR at your size</small></span>
-          <span className="browse-action">{scannerOpen ? "Close" : "Browse markets"} <Icon name="down" /></span>
+        <button
+          className="carry-browse"
+          aria-expanded={scannerOpen}
+          aria-controls="scanner-body"
+          onClick={() => setScannerOpen(!scannerOpen)}
+        >
+          <span className="browse-icon">
+            <Icon name="search" />
+          </span>
+          <span>
+            <strong>Carry scanner</strong>
+            <small>Compare net APR at your size</small>
+          </span>
+          <span className="browse-action">
+            {scannerOpen ? "Close" : "Browse markets"} <Icon name="down" />
+          </span>
         </button>
         <div id="scanner-body" hidden={!scannerOpen}>
-          <CarryScanner selectedMarket={base} onTrade={(market, size) => {
-            setBase(carryAssetFor(market));
-            setHedge(null);
-            setHedgeExisting(false);
-            setAmount(size);
-            setScannerOpen(false);
-            requestAnimationFrame(() => document.getElementById("carry-market")?.focus());
-          }} />
+          <CarryScanner
+            selectedMarket={base}
+            onTrade={(market, size) => {
+              setBase(carryAssetFor(market));
+              setHedge(null);
+              setHedgeExisting(false);
+              setAmount(size);
+              setScannerOpen(false);
+              requestAnimationFrame(() =>
+                document.getElementById("carry-market")?.focus(),
+              );
+            }}
+          />
         </div>
       </section>
       <div className="layout">
@@ -110,33 +133,72 @@ export function Carry() {
           aria-labelledby="carry-market"
         >
           <div className="carry-market">
-            <p className="carry-kind"><Icon name="layers" />{crossHedge ? "Cross hedge" : heldHedge ? "Existing holding" : "Classic carry"}</p>
+            <p className="carry-kind">
+              <Icon name="layers" />
+              {crossHedge
+                ? "Cross hedge"
+                : heldHedge
+                  ? "Existing holding"
+                  : "Classic carry"}
+            </p>
             <h2 id="carry-market" tabIndex={-1}>
               <span className="carry-leg">
-                <CarrySpotLogo mint={base.spotMint} symbol={base.perp} market={bySymbol[base.perp]} />
-                <span><small>{heldHedge ? "Held spot" : "Long spot"}</small>{asset.label}</span>
+                <CarrySpotLogo
+                  mint={base.spotMint}
+                  symbol={base.perp}
+                  market={bySymbol[base.perp]}
+                />
+                <span>
+                  <small>{heldHedge ? "Held spot" : "Long spot"}</small>
+                  {asset.label}
+                </span>
               </span>
-              <span className="carry-divider" aria-hidden="true">/</span>
+              <span className="carry-divider" aria-hidden="true">
+                /
+              </span>
               <span className="carry-leg">
                 <Logo symbol={asset.perp} market={bySymbol[asset.perp]} />
-                <span><small>Short perp</small>{asset.perp}</span>
+                <span>
+                  <small>Short perp</small>
+                  {asset.perp}
+                </span>
               </span>
             </h2>
             <p className="carry-intro">
               {crossHedge
                 ? `Gain when ${base.label} outperforms ${asset.perp}. Holding spot avoids funding on the long leg.`
-                : heldHedge ? "Keep your staked JitoSOL in your wallet. Short SOL against its underlying exposure."
-                : `Buy ${asset.label} and short ${asset.perp} in one atomic transaction.`}
+                : heldHedge
+                  ? "Keep your staked JitoSOL in your wallet. Short SOL against its underlying exposure."
+                  : `Buy ${asset.label} and short ${asset.perp} in one atomic transaction.`}
             </p>
             {hedgeChoices.length > 1 && (
               <div className="carry-hedges">
-                <p>Hedge with <small>Short funding APR</small></p>
-                <div className="hedge-options" role="group" aria-label="Hedge with">
+                <p>
+                  Hedge with <small>Short funding APR</small>
+                </p>
+                <div
+                  className="hedge-options"
+                  role="group"
+                  aria-label="Hedge with"
+                >
                   {hedgeChoices.map((p) => (
-                    <button key={p} aria-pressed={asset.perp === p} onClick={() => setHedge(p)}>
+                    <button
+                      key={p}
+                      aria-pressed={asset.perp === p}
+                      onClick={() => setHedge(p)}
+                    >
                       <Logo symbol={p} market={bySymbol[p]} />
-                      <span><strong>{p}{p === base.perp && <em>Own</em>}</strong>
-                        <small>{percent(stats[p] ? stats[p].fundingDailyRate * 365 : null)}</small></span>
+                      <span>
+                        <strong>
+                          {p}
+                          {p === base.perp && <em>Own</em>}
+                        </strong>
+                        <small>
+                          {percent(
+                            stats[p] ? stats[p].fundingDailyRate * 365 : null,
+                          )}
+                        </small>
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -145,24 +207,68 @@ export function Carry() {
           </div>
           <div className="carry-returns">
             <dl className="carry-readout">
-              <div><dt>Estimated total APR</dt><dd className={total == null ? "" : total < 0 ? "short" : "long"}>{percent(total)}</dd></div>
-              <div><dt>{heldHedge ? "Short funding APR" : "Estimated per day"}</dt>
-                <dd>{heldHedge ? percent(fresh ? rates.fundingApr : null) : usd(daily, true)}</dd></div>
+              <div>
+                <dt>Estimated total APR</dt>
+                <dd
+                  className={total == null ? "" : total < 0 ? "short" : "long"}
+                >
+                  {percent(total)}
+                </dd>
+              </div>
+              <div>
+                <dt>{heldHedge ? "Short funding APR" : "Estimated per day"}</dt>
+                <dd>
+                  {heldHedge
+                    ? percent(fresh ? rates.fundingApr : null)
+                    : usd(daily, true)}
+                </dd>
+              </div>
             </dl>
             <dl className="carry-sources">
-              {!heldHedge && <div><dt>Short funding APR</dt><dd>{percent(fresh ? rates.fundingApr : null)}</dd></div>}
-              {asset.holdYield && <div><dt>Jito staking APY</dt><dd>{percent(staking)}</dd></div>}
-              {crossHedge && <div className="carry-avoided"><dt>{base.perp} long funding avoided <small>Excluded from yield</small></dt>
-                <dd>{percent(stats[base.perp] ? Math.max(0, longFundingApr ?? 0) : null)}</dd></div>}
+              {!heldHedge && (
+                <div>
+                  <dt>Short funding APR</dt>
+                  <dd>{percent(fresh ? rates.fundingApr : null)}</dd>
+                </div>
+              )}
+              {asset.holdYield && (
+                <div>
+                  <dt>Jito staking APY</dt>
+                  <dd>{percent(staking)}</dd>
+                </div>
+              )}
+              {crossHedge && (
+                <div className="carry-avoided">
+                  <dt>
+                    {base.perp} long funding avoided{" "}
+                    <small>Excluded from yield</small>
+                  </dt>
+                  <dd>{percent(avoidedApr)}</dd>
+                </div>
+              )}
             </dl>
           </div>
-          <p className="carry-note"><Icon name="activity" />Before fees. Funding changes hourly and can turn negative.</p>
-          <div className="carry-presets" role="group" aria-label="Quick presets">
+          <p className="carry-note">
+            <Icon name="activity" />
+            Before fees. Funding changes hourly and can turn negative.
+          </p>
+          <div
+            className="carry-presets"
+            role="group"
+            aria-label="Quick presets"
+          >
             <span>Quick presets</span>
             {CARRY_ASSETS.map((a) => (
-              <button key={a.id} aria-pressed={!crossHedge && a.spotMint === base.spotMint}
-                onClick={() => { setBase(a); setHedge(null); }}>
-                <CarrySpotLogo mint={a.spotMint} symbol={a.perp} />{a.label}
+              <button
+                key={a.id}
+                aria-pressed={!crossHedge && a.spotMint === base.spotMint}
+                onClick={() => {
+                  setBase(a);
+                  setHedge(null);
+                }}
+              >
+                <CarrySpotLogo mint={a.spotMint} symbol={a.perp} />
+                {a.label}
               </button>
             ))}
           </div>
@@ -177,6 +283,7 @@ export function Carry() {
           <CarryTicket
             key={(authority ?? "disconnected") + asset.id}
             asset={asset}
+            spotMarket={bySymbol[base.perp]}
             amount={amount}
             setAmount={setAmount}
             market={bySymbol[asset.perp]}
@@ -184,10 +291,10 @@ export function Carry() {
           />
         )}
         <div className="carry-history">
-          <CarryHistory symbol={asset.perp} />
+          <CarryHistory symbol={asset.perp} market={bySymbol[asset.perp]} />
         </div>
       </div>
-      <CarryPositions key={authority ?? "disconnected"} />
+      <CarryPositions markets={bySymbol} key={authority ?? "disconnected"} />
     </main>
   );
 }

@@ -445,3 +445,37 @@
   .carry-page .top .replay-shortcut { grid-row: 1; }
   .carry-subtitle { grid-column: 1 / -1; }
 }
+
+.carry-unit { display: inline-flex; align-items: center; gap: 5px; }
+.carry-unit :is(.coin, .carry-spot-logo) { width: 17px; height: 17px; }
+.carry-ticket .ticket-estimates {
+  display: block;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.carry-ticket .ticket-estimate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 14px;
+  background: transparent;
+  box-shadow: none;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 7px 0;
+}
+.carry-ticket .ticket-estimate + .ticket-estimate { border-top: 1px solid var(--line); }
+.carry-ticket .ticket-estimate summary { justify-content: start; align-items: center; }
+.carry-ticket .ticket-estimate dd { font-size: 14px; margin: 0; letter-spacing: 0; }
+.carry-history .chartempty { height: 106px; background: transparent; }
+/* Focus lands on the new pair after selecting a scanner row. */
+.carry-market h2:focus {
+  width: fit-content;
+  outline: 1px solid var(--brand-edge);
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+.hedge-options button[aria-pressed="true"] { border-color: var(--brand-accent); }
