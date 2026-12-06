@@ -7,6 +7,8 @@ import {
   LineStyle,
   type UTCTimestamp,
 } from "lightweight-charts";
+import type { MarketInfo } from "@/lib/phoenix/markets";
+import { Logo } from "./shared";
 import { useFundingHistory } from "@/hooks/use-carry";
 import {
   fundingHistoryDays,
@@ -109,7 +111,7 @@ function FundingPlot({
   );
 }
 
-export function CarryHistory({ symbol }: { symbol: string }) {
+export function CarryHistory({ symbol, market }: { symbol: string; market?: MarketInfo }) {
   const result = useFundingHistory(symbol);
   const history = result?.history;
   const days = history?.days ?? [];
@@ -123,7 +125,7 @@ export function CarryHistory({ symbol }: { symbol: string }) {
     <section className="panel">
       <div className="charthead between">
         <h2 className="sectiontitle">Funding history</h2>
-        <span className="k">{symbol} perp</span>
+        <span className="k carry-unit"><Logo symbol={symbol} market={market} />{symbol} perp</span>
       </div>
       <div className="chartmain">
         {history && days.length ? (

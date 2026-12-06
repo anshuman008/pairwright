@@ -1,5 +1,6 @@
 "use client";
 import { openingLiquidation } from "./carry-liquidation";
+import { CarrySpotLogo } from "./carry-spot-logo";
 import { Icon } from "./icon";
 import { TicketEstimate } from "./ticket-estimate";
 import { useEffect, useState, type ReactNode } from "react";
@@ -14,6 +15,7 @@ import {
   accountIssue,
   afterHours,
   AtomicJoin,
+  Logo,
   PhoenixLink,
   Row,
   SideLabel,
@@ -116,12 +118,14 @@ export function CarryTicket({
   amount,
   setAmount,
   market,
+  spotMarket,
   modeControl,
 }: {
   asset: CarryAsset;
   amount: string;
   setAmount: (s: string) => void;
   market?: MarketInfo;
+  spotMarket?: MarketInfo;
   modeControl?: ReactNode;
 }) {
   const user = usePhoenixAccount();
@@ -195,10 +199,10 @@ export function CarryTicket({
       </div>
       <dl className="details">
         <Row label={<SideLabel side="long">Buy spot</SideLabel>}>
-          {spot ? spotUnits(spot.outAmount, asset) : "—"} {asset.label}
+          <span className="carry-unit"><CarrySpotLogo mint={asset.spotMint} symbol={spotMarket?.symbol ?? asset.label} market={spotMarket} />{spot ? spotUnits(spot.outAmount, asset) : "—"} {asset.label}</span>
         </Row>
         <Row label={<SideLabel side="short">Short perp</SideLabel>}>
-          {quantity(units)} {asset.perp}
+          <span className="carry-unit"><Logo symbol={asset.perp} market={market} />{quantity(units)} {asset.perp}</span>
         </Row>
       </dl>
       <dl className="ticket-estimates" aria-label="Order estimates">

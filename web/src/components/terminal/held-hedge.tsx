@@ -13,6 +13,8 @@ import {
   hedgeSize,
 } from "@/lib/phoenix/held-hedge";
 import type { MarketInfo } from "@/lib/phoenix/markets";
+import { CARRY_ASSETS } from "@/lib/phoenix/carry";
+import { CarrySpotLogo } from "./carry-spot-logo";
 import { openingBudget, solscanTx } from "@/lib/phoenix/pair";
 import { Icon } from "./icon";
 import { quantity } from "./carry-review";
@@ -117,7 +119,7 @@ export function HeldHedgeTicket({
                 setAmount(e.target.value);
             }}
           />
-          <small>JitoSOL</small>
+          <small className="carry-unit"><CarrySpotLogo mint={CARRY_ASSETS[0].spotMint} symbol="SOL" />JitoSOL</small>
         </div>
       </div>
       <div className="hedge-amount-actions">
@@ -166,6 +168,12 @@ export function HeldHedgeTicket({
           description="Opening and closing taker fees, each estimated at the current mark. Excludes network fees and bid-ask spread."
         >
           {usd(oneWayFee, true)} each
+        </TicketEstimate>
+        <TicketEstimate
+          label="Short funding per day"
+          description="Estimated daily funding on the sized SOL short at the current rate."
+        >
+          {usd(sevenDayFunding / 7, true)}
         </TicketEstimate>
         <TicketEstimate
           label="7-day funding"

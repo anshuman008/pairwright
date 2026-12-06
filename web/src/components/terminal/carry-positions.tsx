@@ -12,15 +12,19 @@ import { MarginAlert } from "./margin-alert";
 import { HedgeHealthPanel } from "./hedge-health-panel";
 import { CarryMonitor } from "./carry-monitor";
 import { CarryReview } from "./carry-review";
-import { accountIssue, usePhoenixAccount } from "./shared";
+import { CarrySpotLogo } from "./carry-spot-logo";
+import type { MarketInfo } from "@/lib/phoenix/markets";
+import { Logo, accountIssue, usePhoenixAccount } from "./shared";
 
 function PositionCard({
   record,
+  market,
   asset,
   onClose,
   issue,
 }: {
   record: CarryRecord;
+  market?: MarketInfo;
   asset: CarryAsset;
   onClose: () => void;
   issue: string;
@@ -44,7 +48,11 @@ function PositionCard({
     <article id={"carry-" + record.id} className="panel positioncard">
       <div className="between">
         <div>
-          <h3>
+          <h3 className="carry-position-name">
+            <span className="carry-position-logos">
+              <CarrySpotLogo mint={asset.spotMint} symbol={asset.label} />
+              <Logo symbol={asset.perp} market={market} />
+            </span>
             {existing ? (
               "JitoSOL hedge"
             ) : (
@@ -92,7 +100,7 @@ function PositionCard({
   );
 }
 
-export function CarryPositions() {
+export function CarryPositions({ markets }: { markets: Record<string, MarketInfo> }) {
   const user = usePhoenixAccount();
   const allRecords = useCarryPositions(user.authority);
   const records = allRecords.filter((r) => r.status !== "closed");
@@ -113,6 +121,7 @@ export function CarryPositions() {
               <PositionCard
                 key={r.id}
                 record={r}
+                market={markets[asset.perp]}
                 asset={asset}
                 issue={issue}
                 onClose={() => setReview(r)}
