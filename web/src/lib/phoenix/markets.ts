@@ -1,4 +1,5 @@
-import { getJson } from "./client";
+import { appOrigin, getJson } from "./client";
+import type { FundingSummary } from "./funding-summary";
 
 export type AssetClass = "crypto" | "equities" | "commodities" | "other";
 
@@ -104,8 +105,19 @@ export interface MarketStats {
   openInterest: number;
   /** Current funding estimate, percentage points per hour (Phoenix units). */
   fundingHourlyPct: number;
-  /** Funding as a fraction of notional per day; positive = longs pay shorts. */
+  /**
+   * Funding as a fraction of notional per day; positive = longs pay shorts.
+   * Trailing seven-day average of settled payments (see funding-summary.ts);
+   * falls back to the current estimate only when no history is available.
+   */
   fundingDailyRate: number;
+  /** Which rate fundingDailyRate holds. */
+  fundingBasis: "7d" | "current";
+  /** The in-progress estimate for the next hour, per day. Noisy: display only. */
+  fundingDailyRateNow: number;
+  /** Settled hours behind the 7d average, and the share where longs paid. */
+  fundingHours: number;
+  fundingPositiveShare: number | null;
   timestampMs: number;
 }
 
@@ -120,11 +132,36 @@ interface RawStats {
   current_funding_rate: number;
 }
 
+const SUMMARY_TTL_MS = 5 * 60_000;
+let summary: { at: number; markets: Record<string, FundingSummary> } | null = null;
+let summaryInflight: Promise<void> | null = null;
+
+/** Realized funding for all markets, refreshed every few minutes (server caches it too). */
+async function fundingSummary(): Promise<Record<string, FundingSummary>> {
+  if (!summary || Date.now() - summary.at > SUMMARY_TTL_MS) {
+    summaryInflight ??= fetch(`${appOrigin()}/api/funding/summary`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((body: { markets: Record<string, FundingSummary> }) => {
+        summary = { at: Date.now(), markets: body.markets };
+      })
+      .finally(() => (summaryInflight = null));
+    // First load waits; later refreshes keep serving the previous summary on failure.
+    await summaryInflight.catch(() => {});
+  }
+  return summary?.markets ?? {};
+}
+
 /** One request for every market: marks, 24h change, volume, OI, funding. */
 export async function loadMarketStats(): Promise<Record<string, MarketStats>> {
-  const { markets } = await getJson<{ markets: RawStats[] }>("/v1/markets/stats/latest");
+  const [{ markets }, realized] = await Promise.all([
+    getJson<{ markets: RawStats[] }>("/v1/markets/stats/latest"),
+    fundingSummary(),
+  ]);
   return Object.fromEntries(
-    markets.map((m) => [
+    markets.map((m) => {
+      const now = (m.current_funding_rate / 100) * 24;
+      const r = realized[m.symbol];
+      return [
       m.symbol,
       {
         symbol: m.symbol,
@@ -134,10 +171,15 @@ export async function loadMarketStats(): Promise<Record<string, MarketStats>> {
         volume24hUsd: m.day_volume_usd,
         openInterest: m.open_interest,
         fundingHourlyPct: m.current_funding_rate,
-        fundingDailyRate: (m.current_funding_rate / 100) * 24,
+        fundingDailyRate: r ? r.daily7d : now,
+        fundingBasis: r ? "7d" : "current",
+        fundingDailyRateNow: now,
+        fundingHours: r?.hours ?? 0,
+        fundingPositiveShare: r?.positiveShare ?? null,
         timestampMs: Number(m.timestamp_ms),
       },
-    ]),
+    ];
+    }),
   );
 }
 
