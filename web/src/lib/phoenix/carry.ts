@@ -3,7 +3,7 @@
 // fails, both revert. The position is dollar-neutral: the short's notional
 // matches the USD value of the spot bought, so price moves roughly cancel and
 // the position earns funding (plus staking yield for LSTs).
-import { AddressLookupTableAccount, Connection, PublicKey, VersionedTransaction } from "@solana/web3.js";
+import { AddressLookupTableAccount, Connection, PublicKey, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
 import { planSwap, USDC_MINT, type SwapPlan } from "../jupiter";
 import type { MarketInfo } from "./markets";
 import { buildTx, DEFAULT_SLIPPAGE, floorTo, LegTooSmallError, PRIORITY_MICRO_LAMPORTS, marketOrderIx, txBytes } from "./pair";
@@ -102,12 +102,16 @@ interface PlanArgs {
   lookupTables?: AddressLookupTableAccount[];
 }
 
-async function fit(
+/**
+ * Try route caps from the ladder until swap + `tail` instructions fit in one
+ * v0 transaction. `tail` may depend on the swap (e.g. depositing its minimum output).
+ */
+export async function fitSwapTx(
   connection: Connection,
   authority: string,
   extraTables: AddressLookupTableAccount[],
   makeSwap: (maxAccounts: number) => Promise<SwapPlan>,
-  perpIx: Awaited<ReturnType<typeof marketOrderIx>>,
+  tail: TransactionInstruction[] | ((swap: SwapPlan) => Promise<TransactionInstruction[]>),
 ) {
   let lastError = "";
   for (const [i, maxAccounts] of ROUTE_LADDER.entries()) {
@@ -118,7 +122,8 @@ async function fit(
       lastError = String((e as Error).message ?? e);
       continue;
     }
-    const { tx, lastValidBlockHeight } = await buildTx(connection, new PublicKey(authority), [...swap.ixs, perpIx], {
+    const tailIxs = typeof tail === "function" ? await tail(swap) : tail;
+    const { tx, lastValidBlockHeight } = await buildTx(connection, new PublicKey(authority), [...swap.ixs, ...tailIxs], {
       lookupTables: [...swap.lookupTables, ...extraTables],
       computeUnits: CARRY_COMPUTE_UNITS,
     });
@@ -154,13 +159,13 @@ export async function planCarryOpen(
   const perpIx = await marketOrderIx(args.authority, asset.perp, false, units, decimals, limitPrice, false);
 
   const tables = args.lookupTables ?? (await phoenixLookupTables(connection));
-  const fitted = await fit(connection, args.authority, tables, (maxAccounts) =>
+  const fitted = await fitSwapTx(connection, args.authority, tables, (maxAccounts) =>
     maxAccounts === ROUTE_LADDER[0]
       ? Promise.resolve(probe)
       : planSwap(connection, {
           inputMint: payMint, outputMint: asset.spotMint, amount: payAmount, user: args.authority,
           slippageBps: Math.round(slippage * 10_000), maxAccounts,
-        }), perpIx);
+        }), [perpIx]);
 
   const notional = units * args.perpMark;
   return {
@@ -193,11 +198,11 @@ export async function planCarryClose(
   const limitPrice = args.perpMark * (1 + slippage);
   const perpIx = await marketOrderIx(args.authority, asset.perp, true, args.shortUnits, decimals, limitPrice, true);
   const tables = args.lookupTables ?? (await phoenixLookupTables(connection));
-  const fitted = await fit(connection, args.authority, tables, (maxAccounts) =>
+  const fitted = await fitSwapTx(connection, args.authority, tables, (maxAccounts) =>
     planSwap(connection, {
       inputMint: asset.spotMint, outputMint: USDC_MINT, amount: args.spotAmount, user: args.authority,
       slippageBps: Math.round(slippage * 10_000), maxAccounts,
-    }), perpIx);
+    }), [perpIx]);
   const notional = args.shortUnits * args.perpMark;
   return {
     tx: fitted.tx,
