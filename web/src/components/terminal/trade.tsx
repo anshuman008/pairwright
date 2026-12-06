@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { Icon } from "./icon";
 import { TicketEstimate } from "./ticket-estimate";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
-import { useFunding, useMarkets, usePairs } from "@/hooks/use-phoenix";
+import { useFunding, useMarkets, usePairs, usePriceHistory } from "@/hooks/use-phoenix";
 import { openingBudget, MAX_LEGS, type ResolvedLeg, type Side } from "@/lib/phoenix/pair";
 import {
   accountIssue,
@@ -23,6 +23,15 @@ import { Ideas, MarketPicker, type PickerTarget } from "./catalog";
 import { occupied, openQuote, useReview } from "./execution";
 import { RatioPanel } from "./ratio-panel";
 import { spotMarketFor } from "@/lib/phoenix/carry-scanner";
+import {
+  betaNeutral,
+  decodeLegs,
+  dollarNeutral,
+  encodeLegs,
+  hedgeBeta,
+  hedgeRatio,
+  observations,
+} from "@/lib/phoenix/pair-stats";
 
 const initial: DraftLeg[] = [
   { symbol: "NVDA", side: "long", amount: "500" },
@@ -45,6 +54,14 @@ function validDraft(value: unknown): value is DraftLeg[] {
   );
 }
 const draftEvent = "pairwright:draft-changed";
+function saveDraft(next: DraftLeg[]) {
+  const sorted = [...group(next, "long"), ...group(next, "short")];
+  sessionStorage.setItem("pairwright:draft", JSON.stringify(sorted));
+  window.dispatchEvent(new Event(draftEvent));
+}
+/** Beta outside this range is more likely a data artifact than a hedge ratio worth trading. */
+const BETA_RANGE = [0.2, 5] as const;
+const near = (a: number, b: number) => Math.abs(a - b) <= 0.01 * Math.max(1, b);
 function subscribeDraft(notify: () => void) {
   window.addEventListener(draftEvent, notify);
   return () => window.removeEventListener(draftEvent, notify);
@@ -64,10 +81,22 @@ export function Trade() {
   }, [snapshot]);
   const [picker, setPicker] = useState<PickerTarget | null>(null);
   const ticket = useRef<HTMLElement>(null);
-  const update = (next: DraftLeg[]) => {
-    const sorted = [...group(next, "long"), ...group(next, "short")];
-    sessionStorage.setItem("pairwright:draft", JSON.stringify(sorted));
-    window.dispatchEvent(new Event(draftEvent));
+  const update = saveDraft;
+  // Shared link: /?legs=NVDA:long:500,AMD:short:500 loads the ticket once, then the URL is cleaned.
+  useEffect(() => {
+    const shared = decodeLegs(new URLSearchParams(window.location.search).get("legs"));
+    if (!shared) return;
+    saveDraft(shared);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+  const [copied, setCopied] = useState<"" | "copied" | "failed">("");
+  const share = () => {
+    const url = `${window.location.origin}/?legs=${encodeLegs(legs)}`;
+    navigator.clipboard.writeText(url).then(
+      () => setCopied("copied"),
+      () => setCopied("failed"),
+    );
+    setTimeout(() => setCopied(""), 2000);
   };
   const setAmount = (index: number, amount: string) => {
     update(legs.map((leg, i) => i === index ? { ...leg, amount } : leg));
@@ -83,6 +112,29 @@ export function Trade() {
   const symbols = legs.map((l) => l.symbol);
   const { marks, fresh, asOf } = useQuotes(symbols);
   const funding = useFunding(symbols);
+  const betaHistory = usePriceHistory(symbols, "30D");
+  const hedge = useMemo(
+    () => hedgeBeta(observations(legs, betaHistory.points)),
+    [legs, betaHistory.points],
+  );
+  const beta =
+    hedge.beta != null && !hedge.issue && hedge.beta >= BETA_RANGE[0] && hedge.beta <= BETA_RANGE[1]
+      ? hedge.beta
+      : null;
+  const currentRatio = hedgeRatio(legs);
+  const sizing = !Number.isFinite(currentRatio)
+    ? null
+    : near(currentRatio, 1)
+      ? "dollar"
+      : beta != null && near(currentRatio, beta)
+        ? "beta"
+        : null;
+  const sizingNote = betaHistory.loading
+    ? "Estimating beta from 30 days of Phoenix marks…"
+    : beta != null
+      ? `Beta ${beta.toFixed(2)}, correlation ${hedge.correlation!.toFixed(2)}, from ${hedge.count} four-hour returns over 30 days. Beta-neutral sets the short side to ${beta.toFixed(2)}× the long dollars, so a market-wide move roughly nets out.`
+      : hedge.issue ??
+        `Beta ${hedge.beta?.toFixed(2)} is outside ${BETA_RANGE[0]}–${BETA_RANGE[1]}, so beta-neutral sizing is off for this pair.`;
   const quotes = legs.map((l) =>
     openQuote(
       l.symbol,
@@ -172,8 +224,13 @@ export function Trade() {
         <aside className="ticket panel pair-ticket" ref={ticket} tabIndex={-1}>
           <div className="between ticket-heading">
             <h2 className="sectiontitle">Order ticket</h2>
-            <span className="count">
-              {legs.length} / {MAX_LEGS} legs
+            <span className="ticket-tools">
+              <button className="share" onClick={share} aria-label="Copy a link that opens this pair">
+                {copied === "copied" ? <><Icon name="check" /> Copied</> : copied === "failed" ? "Copy failed" : <><Icon name="external" /> Share</>}
+              </button>
+              <span className="count">
+                {legs.length} / {MAX_LEGS} legs
+              </span>
             </span>
           </div>
           {legs.map((l, i) => {
@@ -252,6 +309,29 @@ export function Trade() {
               {legs.length >= MAX_LEGS ? "4-leg limit" : <><Icon name="add" /> Add leg</>}
             </button>
             <span className="slip">Slippage / leg &nbsp;{slippage}</span>
+          </div>
+          <div className="sizing">
+            <div className="between">
+              <span className="k">Sizing</span>
+              <div className="ranges" role="group" aria-label="Pair sizing">
+                <button
+                  className={"period " + (sizing === "dollar" ? "sel" : "")}
+                  aria-pressed={sizing === "dollar"}
+                  onClick={() => update(dollarNeutral(legs))}
+                >
+                  Dollar-neutral
+                </button>
+                <button
+                  className={"period " + (sizing === "beta" ? "sel" : "")}
+                  aria-pressed={sizing === "beta"}
+                  disabled={beta == null}
+                  onClick={() => beta != null && update(betaNeutral(legs, beta))}
+                >
+                  Beta-neutral
+                </button>
+              </div>
+            </div>
+            <p className="sizing-note">{sizingNote}</p>
           </div>
           <AtomicJoin legs={legs} />
           <dl className="ticket-estimates" aria-label="Order estimates">
