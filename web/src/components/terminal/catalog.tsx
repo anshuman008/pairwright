@@ -8,18 +8,53 @@ import { Dialog, Logo, SideLabel, usd, type DraftLeg } from "./shared";
 
 const ideas = [
   [
+    "Crypto stocks vs bitcoin",
+    "COIN MSTR HOOD",
+    "BTC",
+    "Crypto equities vs. the asset itself.",
+    "Coinbase, Strategy and Robinhood are levered to crypto activity. Shorting bitcoin isolates how much more the stocks move than the coin.",
+  ],
+  [
+    "AI chips vs Nasdaq",
+    "NVDA AMD TSM",
+    "QQQ",
+    "Chipmakers vs. the tech index.",
+    "Isolates AI chip demand from the broader Nasdaq 100 move, so a tech-wide selloff mostly cancels out.",
+  ],
+  [
+    "Solana DeFi vs SOL",
+    "JUP JTO",
+    "SOL",
+    "Ecosystem tokens vs. the base asset.",
+    "Bets that Jupiter and Jito outperform SOL. Hedging with SOL removes most of the Solana market move.",
+  ],
+  [
+    "Megacaps vs S&P 500",
+    "AAPL MSFT GOOGL",
+    "SPY",
+    "Three megacaps vs. the broad index.",
+    "Apple, Microsoft and Alphabet against the S&P 500: a bet on concentration continuing.",
+  ],
+  [
+    "Bonds vs stocks",
+    "TLT",
+    "SPY",
+    "Long Treasuries vs. equities.",
+    "A risk-off trade: long-dated Treasuries tend to gain relative to stocks when markets de-risk.",
+  ],
+  [
+    "SOL vs majors",
+    "SOL",
+    "BTC ETH",
+    "Solana vs. bitcoin and ether.",
+    "Long SOL against an equal mix of BTC and ETH: Solana's relative strength without crypto market direction.",
+  ],
+  [
     "Network activity",
     "SOL",
     "ETH",
     "Solana activity vs. Ethereum.",
     "Solana activity could support SOL more than Ethereum activity supports ETH.",
-  ],
-  [
-    "Industrial metals",
-    "COPPER",
-    "GOLD",
-    "Industrial demand vs. gold demand.",
-    "Copper could lead gold if industrial demand strengthens relative to demand for reserves.",
   ],
   [
     "Index leadership",
@@ -64,13 +99,6 @@ const ideas = [
     "Memory pricing could recover faster than demand for Intel processors.",
   ],
   [
-    "Precious metals",
-    "SILVER",
-    "GOLD",
-    "",
-    "Silver’s industrial exposure could give it an edge over gold in a manufacturing recovery.",
-  ],
-  [
     "AI infrastructure",
     "NVDA MSFT",
     "AMD INTC",
@@ -105,7 +133,7 @@ function IdeaGallery({
   }, [showDetail]);
 
   return (
-    <Dialog title="Pair ideas" className="ideas-dialog" onDismiss={onDismiss}>
+    <Dialog title="Pair and basket ideas" className="ideas-dialog" onDismiss={onDismiss}>
       <div className="idea-browser" data-detail={showDetail}>
         <div className="idea-choices" role="group" aria-label="Trading ideas">
           {ideas.map((idea) => (
@@ -167,7 +195,7 @@ function IdeaGallery({
             >
               {available(selected) ? (
                 <>
-                  Load pair <Icon name="next" />
+                  Load into ticket <Icon name="next" />
                 </>
               ) : (
                 loading ? "Loading markets…" : "Market unavailable"
@@ -201,7 +229,7 @@ export function Ideas({
       return symbols.map((symbol) => ({
         symbol,
         side,
-        amount: String(500 / symbols.length),
+        amount: (500 / symbols.length).toFixed(2),
       }));
     });
     setGallery(false);
@@ -213,7 +241,7 @@ export function Ideas({
   return (
     <section className="ideas">
       <div className="between">
-        <h2 className="sectiontitle">Pair ideas</h2>
+        <h2 className="sectiontitle">Pair and basket ideas</h2>
         <button className="all" onClick={() => setGallery(true)}>
           View all {ideas.length} <Icon name="next" />
         </button>
@@ -240,7 +268,7 @@ export function Ideas({
               <span className="slash"> / </span>
               <span>{idea[2].replaceAll(" ", " + ")}</span>
             </span>
-            <span className="ideafoot"><span>Load pair</span><Icon name="next" /></span>
+            <span className="ideafoot"><span>Load into ticket</span><Icon name="next" /></span>
           </button>
         ))}
       </div>
