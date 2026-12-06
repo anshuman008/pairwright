@@ -7,6 +7,8 @@ Pairwright is a trading terminal for hedged positions on Solana. It opens every 
 
 Other venues fill multi-leg trades one leg at a time, so a trader can end up with one leg open and the other missing. On Solana, a Jupiter swap and several Phoenix orders can share a single atomic transaction. Pairwright is built around that.
 
+**Live app:** [app.pairwright.xyz](https://app.pairwright.xyz) · [pairwright.xyz](https://www.pairwright.xyz)
+
 [Watch the product walkthrough](docs/pairwright-demo.mp4)
 
 ![Carry scanner](docs/screens/carry-scanner-1440.png)
