@@ -5,7 +5,7 @@ import { loadMarkets, loadMarketStats } from "../src/lib/phoenix/markets";
 const usd = Number(process.argv[2] ?? 1000), top = Number(process.argv[3] ?? 10);
 const [stats, markets] = await Promise.all([loadMarketStats(), loadMarkets()]);
 const fee = Object.fromEntries(markets.map((m) => [m.symbol, m.takerFee]));
-const rows = rankCarry(stats);
+const rows = rankCarry(stats, { tradable: fee });
 console.log(`${SPOT_MARKETS.length} spot-mapped markets, ${rows.length} with positive funding and >= $50k spot liquidity; costing top ${top} at $${usd}\n`);
 for (const r of rows.slice(0, top)) {
   try {
