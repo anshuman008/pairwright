@@ -1,13 +1,12 @@
 "use client";
 import Link from "next/link";
-import Image from "next/image";
+import { CarrySpotLogo } from "./carry-spot-logo";
 import { Icon } from "./icon";
 import { useEffect, useState } from "react";
 import {
   CARRY_ASSETS,
   useCarryYield,
   useJitoApy,
-  type CarryAsset,
 } from "@/hooks/use-carry";
 import { useMarketStats, useMarkets } from "@/hooks/use-phoenix";
 import { CarryHistory, percent } from "./carry-history";
@@ -22,44 +21,11 @@ import {
 } from "@/lib/phoenix/carry-scanner";
 import { CarryScanner } from "./carry-scanner";
 import { CarryTicket } from "./carry-ticket";
-import { usd, usePhoenixAccount, useQuotes } from "./shared";
-
-function AssetChoice({
-  asset,
-  selected,
-  onSelect,
-}: {
-  asset: CarryAsset;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const { totalApr } = useCarryYield(asset);
-  const apy = useJitoApy();
-  const { fresh } = useQuotes([asset.perp]);
-  return (
-    <button className="carry-choice" aria-pressed={selected} onClick={onSelect}>
-      <Image
-        className="carry-symbol"
-        src={`/assets/${asset.id}.webp`}
-        width={32}
-        height={32}
-        alt=""
-        unoptimized
-      />
-      <span className="choice-name">
-        <strong>{asset.label}</strong>
-        <small>{asset.perp} perp hedge</small>
-      </span>
-      <span className="choice-yield">
-        {percent(fresh && (!asset.holdYield || apy != null) ? totalApr : null)}
-        <small>Est. APR</small>
-      </span>
-    </button>
-  );
-}
+import { Logo, usd, usePhoenixAccount, useQuotes } from "./shared";
 
 export function Carry() {
   // `base` is the spot asset; `hedge` optionally swaps its own perp for another one.
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [base, setBase] = useState(CARRY_ASSETS[0]);
   const [hedge, setHedge] = useState<string | null>(null);
   const [hedgeExisting, setHedgeExisting] = useState(false);
@@ -118,101 +84,88 @@ export function Carry() {
           <Icon name="history" />
           7-day replay
         </Link>
+        <p className="carry-subtitle">Solana spot paired with a Phoenix perpetual.</p>
       </div>
-      <CarryScanner selectedMarket={base} onTrade={(market, size) => {
-        setBase(carryAssetFor(market));
-        setHedge(null);
-        setHedgeExisting(false);
-        setAmount(size);
-        requestAnimationFrame(() => document.getElementById("carry-size")?.focus());
-      }} />
+      <section className="panel carry-browser" aria-label="Market discovery">
+        <button className="carry-browse" aria-expanded={scannerOpen} aria-controls="scanner-body"
+          onClick={() => setScannerOpen(!scannerOpen)}>
+          <span className="browse-icon"><Icon name="search" /></span>
+          <span><strong>Carry scanner</strong><small>Compare net APR at your size</small></span>
+          <span className="browse-action">{scannerOpen ? "Close" : "Browse markets"} <Icon name="down" /></span>
+        </button>
+        <div id="scanner-body" hidden={!scannerOpen}>
+          <CarryScanner selectedMarket={base} onTrade={(market, size) => {
+            setBase(carryAssetFor(market));
+            setHedge(null);
+            setHedgeExisting(false);
+            setAmount(size);
+            setScannerOpen(false);
+            requestAnimationFrame(() => document.getElementById("carry-market")?.focus());
+          }} />
+        </div>
+      </section>
       <div className="layout">
         <section
           className="panel carry-overview"
           aria-labelledby="carry-market"
         >
-          <p className="carry-presets-note">Featured presets · For SOL carry, use JitoSOL to earn staking yield.</p>
-          <div className="carry-picker" role="group" aria-label="Carry market">
+          <div className="carry-market">
+            <p className="carry-kind"><Icon name="layers" />{crossHedge ? "Cross hedge" : heldHedge ? "Existing holding" : "Classic carry"}</p>
+            <h2 id="carry-market" tabIndex={-1}>
+              <span className="carry-leg">
+                <CarrySpotLogo mint={base.spotMint} symbol={base.perp} market={bySymbol[base.perp]} />
+                <span><small>{heldHedge ? "Held spot" : "Long spot"}</small>{asset.label}</span>
+              </span>
+              <span className="carry-divider" aria-hidden="true">/</span>
+              <span className="carry-leg">
+                <Logo symbol={asset.perp} market={bySymbol[asset.perp]} />
+                <span><small>Short perp</small>{asset.perp}</span>
+              </span>
+            </h2>
+            <p className="carry-intro">
+              {crossHedge
+                ? `Gain when ${base.label} outperforms ${asset.perp}. Holding spot avoids funding on the long leg.`
+                : heldHedge ? "Keep your staked JitoSOL in your wallet. Short SOL against its underlying exposure."
+                : `Buy ${asset.label} and short ${asset.perp} in one atomic transaction.`}
+            </p>
+            {hedgeChoices.length > 1 && (
+              <div className="carry-hedges">
+                <p>Hedge with <small>Short funding APR</small></p>
+                <div className="hedge-options" role="group" aria-label="Hedge with">
+                  {hedgeChoices.map((p) => (
+                    <button key={p} aria-pressed={asset.perp === p} onClick={() => setHedge(p)}>
+                      <Logo symbol={p} market={bySymbol[p]} />
+                      <span><strong>{p}{p === base.perp && <em>Own</em>}</strong>
+                        <small>{percent(stats[p] ? stats[p].fundingDailyRate * 365 : null)}</small></span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="carry-returns">
+            <dl className="carry-readout">
+              <div><dt>Estimated total APR</dt><dd className={total == null ? "" : total < 0 ? "short" : "long"}>{percent(total)}</dd></div>
+              <div><dt>{heldHedge ? "Short funding APR" : "Estimated per day"}</dt>
+                <dd>{heldHedge ? percent(fresh ? rates.fundingApr : null) : usd(daily, true)}</dd></div>
+            </dl>
+            <dl className="carry-sources">
+              {!heldHedge && <div><dt>Short funding APR</dt><dd>{percent(fresh ? rates.fundingApr : null)}</dd></div>}
+              {asset.holdYield && <div><dt>Jito staking APY</dt><dd>{percent(staking)}</dd></div>}
+              {crossHedge && <div className="carry-avoided"><dt>{base.perp} long funding avoided <small>Excluded from yield</small></dt>
+                <dd>{percent(stats[base.perp] ? Math.max(0, longFundingApr ?? 0) : null)}</dd></div>}
+            </dl>
+          </div>
+          <p className="carry-note"><Icon name="activity" />Before fees. Funding changes hourly and can turn negative.</p>
+          <div className="carry-presets" role="group" aria-label="Quick presets">
+            <span>Quick presets</span>
             {CARRY_ASSETS.map((a) => (
-              <AssetChoice
-                key={a.id}
-                asset={a}
-                selected={a.id === base.id}
-                onSelect={() => {
-                  setBase(a);
-                  setHedge(null);
-                }}
-              />
+              <button key={a.id} aria-pressed={!crossHedge && a.spotMint === base.spotMint}
+                onClick={() => { setBase(a); setHedge(null); }}>
+                <CarrySpotLogo mint={a.spotMint} symbol={a.perp} />{a.label}
+              </button>
             ))}
           </div>
-          <div className="carry-market">
-            <h2 id="carry-market">
-              {asset.label} <span className="slash">/</span> {asset.perp}
-            </h2>
-            {hedgeChoices.length > 1 && !heldHedge && (
-              <div className="carry-mode carry-hedge" role="group" aria-label="Hedge with">
-                {hedgeChoices.map((p) => (
-                  <button key={p} aria-pressed={asset.perp === p} onClick={() => setHedge(p)}>
-                    {p === spot?.perp ? `Own perp (${p})` : `Hedge with ${p}`}
-                  </button>
-                ))}
-              </div>
-            )}
-            <p className="carry-intro">
-              {crossHedge ? (
-                <>
-                  Hold {asset.label} as spot and hedge its dollar value with a {asset.perp} short. The position
-                  gains when {spot?.perp} outperforms {asset.perp}, and the long side pays no perp funding.
-                </>
-              ) : (<>
-              {asset.holdYield
-                ? "Hold JitoSOL for staking yield"
-                : asset.id === "spyx" ? "Hold tokenized S&P 500 exposure" : "Hold " + asset.label}{" "}
-              and hedge the spot value with a {asset.perp} short on Phoenix.
-              </>)}
-            </p>
-          </div>
-          <dl className="carry-readout">
-            <div>
-              <dt>Estimated total APR</dt>
-              <dd className={total == null ? "" : total < 0 ? "short" : "long"}>
-                {percent(total)}
-              </dd>
-            </div>
-            <div>
-              <dt>{heldHedge ? "Short funding APR" : "Estimated per day"}</dt>
-              <dd>
-                {heldHedge
-                  ? percent(fresh ? rates.fundingApr : null)
-                  : usd(daily, true)}
-              </dd>
-            </div>
-          </dl>
-          <dl className="carry-sources">
-            {!heldHedge && (
-              <div>
-                <dt>Short funding APR</dt>
-                <dd>{percent(fresh ? rates.fundingApr : null)}</dd>
-              </div>
-            )}
-            {longFundingApr != null && longFundingApr > 0 && (
-              <div>
-                <dt>{spot?.perp} long funding avoided</dt>
-                <dd>{percent(longFundingApr)}</dd>
-              </div>
-            )}
-            {asset.holdYield && (
-              <div>
-                <dt>Jito staking APY</dt>
-                <dd>{percent(staking)}</dd>
-              </div>
-            )}
-          </dl>
-          <p className="carry-note">
-            {heldHedge
-              ? "The total includes JitoSOL staking. The hedge ticket shows the additional funding and fees for the short."
-              : "Based on the spot purchase amount, before trading costs. Funding updates hourly and can turn negative."}
-          </p>
         </section>
         {heldHedge ? (
           <HeldHedgeTicket

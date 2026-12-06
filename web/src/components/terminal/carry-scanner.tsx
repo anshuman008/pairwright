@@ -10,6 +10,7 @@ import {
   type SpotMarket,
 } from "@/lib/phoenix/carry-scanner";
 import { percent } from "./carry-history";
+import { CarrySpotLogo } from "./carry-spot-logo";
 import { Icon } from "./icon";
 import { Logo, usd } from "./shared";
 
@@ -103,11 +104,11 @@ export function CarryScanner({ selectedMarket, onTrade }: Props) {
     <span className="scan-skeleton" role="img" aria-label="Fetching quote" />
   );
   return (
-    <section className="panel carry-scanner" aria-labelledby="scanner-title">
+    <section className="carry-scanner" aria-labelledby="scanner-title">
       <header className="scan-head">
         <div>
-          <h2 id="scanner-title">Carry scanner</h2>
-          <p>Buy Solana spot and short the matching Phoenix perp.</p>
+          <h2 id="scanner-title">Market opportunities</h2>
+          <p>Select a pair to load it into the ticket.</p>
         </div>
         <div className="scan-controls">
           <label>
@@ -169,8 +170,8 @@ export function CarryScanner({ selectedMarket, onTrade }: Props) {
                     onClick={() => onTrade(m, amount)}
                   >
                     <span className="scan-mark" aria-hidden="true">
+                      <CarrySpotLogo mint={m.spotMint} symbol={m.perp} market={info} />
                       <Logo symbol={m.perp} market={info} />
-                      <span className="scan-perp-badge">P</span>
                     </span>
                     <span className="scan-name">
                       <strong>{m.spotSymbol}</strong>{" "}
