@@ -264,7 +264,7 @@ export function Trade() {
             <TicketEstimate label="Est. initial margin" description="The collateral required to open all legs at their quoted sizes, before fees.">
               {usd(margin)}
             </TicketEstimate>
-            <TicketEstimate label="Est. net funding / day" description="Estimated daily funding across the pair at current rates. Positive means you receive funding. Negative means you pay it.">
+            <TicketEstimate label="Est. net funding / day" description="Estimated daily funding across the pair at each market’s 7-day average funding rate. Positive means you receive funding. Negative means you pay it.">
               {Number.isFinite(carry) ? (
                 <span className={carry > 0 ? "funding-credit" : carry < 0 ? "funding-debit" : undefined}>
                   {carry > 0 ? "+" : ""}{usd(carry, Math.abs(carry) < 0.01)}
