@@ -13,7 +13,7 @@ import {
   VersionedTransaction,
 } from "@solana/web3.js";
 import { Buffer } from "buffer";
-import { phoenixForOrders } from "./client";
+import { phoenix, phoenixForOrders } from "./client";
 import type { MarketInfo } from "./markets";
 
 export type Side = "long" | "short";
@@ -133,6 +133,16 @@ export async function marketOrderIx(
     traderSubaccountIndex: 0,
   } as never);
   return toWeb3(ix as unknown as KitInstruction);
+}
+
+/**
+ * Deposit `amount` raw USDC from the wallet into the Phoenix cross account:
+ * create the Phoenix token account if needed, wrap via Ember, then deposit.
+ */
+export async function depositIxs(authority: string, amount: bigint): Promise<TransactionInstruction[]> {
+  const client = await phoenix();
+  const { instructions } = await client.ixs.buildDepositIxs({ authority: authority as never, amount });
+  return instructions.map((ix) => toWeb3(ix as unknown as KitInstruction));
 }
 
 /** One market order per leg; all must fully fill or the tx reverts. */
