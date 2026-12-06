@@ -11,7 +11,11 @@ export function rpcEndpoint() {
   // forwards mainnet requests even though its hostname is localhost.
   return `${appOrigin()}/api/rpc?cluster=https://api.mainnet-beta.solana.com`;
 }
-export const phoenixApi = (path: string) => `${appOrigin()}/api/phoenix${path}`;
+// Server code without APP_ORIGIN (e.g. the share-card route on Vercel) calls Phoenix directly; there is no CORS there.
+export const phoenixApi = (path: string) =>
+  typeof window === "undefined" && !process.env.APP_ORIGIN
+    ? `https://perp-api.phoenix.trade${path}`
+    : `${appOrigin()}/api/phoenix${path}`;
 
 /**
  * Phoenix Flight builder: orders are wrapped so the builder earns its
