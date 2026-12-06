@@ -61,6 +61,14 @@ function saveDraft(next: DraftLeg[]) {
 }
 /** Beta outside this range is more likely a data artifact than a hedge ratio worth trading. */
 const BETA_RANGE = [0.2, 5] as const;
+function postOnX(legs: DraftLeg[]) {
+  const names = (side: "long" | "short") =>
+    group(legs, side).map((l) => "$" + l.symbol).join(" + ");
+  const text = `Long ${names("long")} / Short ${names("short")}, every leg in one Solana transaction on Pairwright`;
+  // X has to fetch the preview card, so the link always points at the public app.
+  const url = `https://app.pairwright.xyz/?legs=${encodeLegs(legs)}`;
+  return `https://x.com/intent/post?${new URLSearchParams({ text, url })}`;
+}
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.01 * Math.max(1, b);
 function subscribeDraft(notify: () => void) {
   window.addEventListener(draftEvent, notify);
@@ -224,13 +232,8 @@ export function Trade() {
         <aside className="ticket panel pair-ticket" ref={ticket} tabIndex={-1}>
           <div className="between ticket-heading">
             <h2 className="sectiontitle">Order ticket</h2>
-            <span className="ticket-tools">
-              <button className="share" onClick={share} aria-label="Copy a link that opens this pair">
-                {copied === "copied" ? <><Icon name="check" /> Copied</> : copied === "failed" ? "Copy failed" : <><Icon name="external" /> Share</>}
-              </button>
-              <span className="count">
-                {legs.length} / {MAX_LEGS} legs
-              </span>
+            <span className="count">
+              {legs.length} / {MAX_LEGS} legs
             </span>
           </div>
           {legs.map((l, i) => {
@@ -405,6 +408,14 @@ export function Trade() {
               {authority ? "Review pair" : "Connect wallet"} <Icon name="next" />
             </button>
           )}
+          <div className="share-row">
+            <button className="share" onClick={share} aria-label="Copy a link that opens this pair">
+              {copied === "copied" ? <><Icon name="check" /> Link copied</> : copied === "failed" ? "Copy failed" : "Copy link"}
+            </button>
+            <a className="share" href={postOnX(legs)} target="_blank" rel="noreferrer" aria-label="Post this pair on X">
+              Post on X <Icon name="external" />
+            </a>
+          </div>
         </aside>
         <Ideas
           markets={catalog.bySymbol}
