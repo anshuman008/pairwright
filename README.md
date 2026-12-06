@@ -46,6 +46,7 @@ Live transactions on Solana mainnet from the test wallet:
 |---|---|
 | $5 NVDAx carry open: buy spot and short NVDA in one transaction (684 bytes) | [2fGCkW…](https://solscan.io/tx/2fGCkWMxtTRSqCEMyPsfrgP5pB9VNyxqTWKtN7fqQ6V2MkRb3ijrrfFPUQhpNwbWoupqgTeipojwL3T2pqdGCMW4) |
 | Same carry close: sell spot and reduce-only buy-back (673 bytes) | [5rPzxk…](https://solscan.io/tx/5rPzxkoMsSe8YCEqfEwgJQa3nbk4jdHwCWDTXmk7vyhzdyAHR9MNkpRS5ymNxgzjVyxtBGjubLHxqVs6UjB7849P) |
+| Margin rebalance on a live $5 JitoSOL / SOL carry: sell 40% of the spot, reduce-only buyback of 0.04 SOL, deposit $2.47 into Phoenix, in one transaction (994 bytes) | [5RUp39…](https://solscan.io/tx/5RUp39jmBjBsWGZakffaJGeCyGr6c4KCUVeSUurUtmGq4SVuPABn9PQMiVRWQXumkFePXDEGxop1J6ZXsB61E6pB) |
 | Flight builder registration at 2 bps | [ocNsjx…](https://solscan.io/tx/ocNsjxNbAK13esDmsTa8z7auAnHGCtui11fYo2SSgY8voLi5L9ZB8GmWWTfp9JmpSPCf6ud5VLWgbZ9v8cHXAJX) |
 | Lookup table creation | [5S64N6…](https://solscan.io/tx/5S64N6apmRFf6Yxw7DRRwAZMnK1RtKYVVJuCHjYj5x1hoaA3sHqR1CZ3J1U47s8wT3g8WWvVtZTW4GaX9tez4bUw) |
 
