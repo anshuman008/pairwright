@@ -5,6 +5,7 @@ import type { CarryAsset, CarryRecord } from "@/hooks/use-carry";
 import { LIQ_DANGER, LIQ_SAFE } from "@/lib/phoenix/hedge-health";
 import { percent } from "./carry-history";
 import { HedgeAdjustReview } from "./hedge-adjust-review";
+import { MarginRebalanceReview } from "./margin-rebalance-review";
 import { Row, usd, usePhoenixAccount, useQuotes } from "./shared";
 import { Icon } from "./icon";
 
@@ -39,13 +40,14 @@ export function HedgeHealthPanel({
   issue: string;
 }) {
   const user = usePhoenixAccount();
-  const { health, spot, error, refresh } = useHedgeHealth(
+  const { health, input, spot, error, refresh } = useHedgeHealth(
     record,
     asset,
     user.account,
   );
   const { fresh } = useQuotes([asset.perp]);
   const [reviewUnits, setReviewUnits] = useState<number | null>(null);
+  const [rebalancing, setRebalancing] = useState(false);
   const unavailable =
     error ||
     user.error ||
@@ -156,9 +158,38 @@ export function HedgeHealthPanel({
                   )}
                 </Row>
               </dl>
+              {health.topUpUsd > 0 && spot?.raw && spot.raw > BigInt(0) && (
+                <>
+                  <button
+                    className="accent-action"
+                    disabled={!!blocker}
+                    onClick={() => setRebalancing(true)}
+                  >
+                    Rebalance margin
+                  </button>
+                  <p className="accountnote">
+                    Or fund it from the spot: sell part of the {asset.label} and buy back the same share of the
+                    short, depositing the USDC on Phoenix in one transaction.
+                  </p>
+                </>
+              )}
             </div>
           </div>
         </>
+      )}
+      {rebalancing && input && spot && (
+        <MarginRebalanceReview
+          asset={asset}
+          record={{ ...record, shortUnits: Math.max(0, -positionUnits) }}
+          input={input}
+          walletSpot={spot.raw}
+          issue={blocker}
+          onConfirmed={() => {
+            user.refresh();
+            refresh();
+          }}
+          onDismiss={() => setRebalancing(false)}
+        />
       )}
       {reviewUnits != null && (
         <HedgeAdjustReview
