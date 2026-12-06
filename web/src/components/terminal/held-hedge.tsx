@@ -171,13 +171,13 @@ export function HeldHedgeTicket({
         </TicketEstimate>
         <TicketEstimate
           label="Short funding per day"
-          description="Estimated daily funding on the sized SOL short at the current rate."
+          description="Estimated daily funding on the sized SOL short at the 7-day average rate."
         >
           {usd(sevenDayFunding / 7, true)}
         </TicketEstimate>
         <TicketEstimate
           label="7-day funding"
-          description="Funding on the SOL short if the current rate and price persist for seven days. Rates can reverse."
+          description="Funding on the SOL short if the 7-day average rate and current price persist for seven days. Rates can reverse."
         >
           {usd(sevenDayFunding, true)}
         </TicketEstimate>

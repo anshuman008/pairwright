@@ -185,7 +185,7 @@ export function CarryScanner({ selectedMarket, onTrade }: Props) {
                   <strong className={net == null || net === 0 ? "" : net > 0 ? "long" : "short"}>
                     {net == null ? waiting : percent(net)}
                   </strong>
-                  <small>Funding {percent(row.fundingApr)}</small>
+                  <small>Funding {percent(row.fundingApr)} · 7d</small>
                 </td>
                 <td className="scan-cost">
                   <span className="scan-mobile-label">Round-trip cost</span>
@@ -227,10 +227,12 @@ export function CarryScanner({ selectedMarket, onTrade }: Props) {
       )}
       <div className="scan-foot">
         <details className="scan-method">
-          <summary>Current funding, annualized · can flip · quotes at your size <Icon name="down" /></summary>
+          <summary>7-day realized funding · can flip · quotes at your size <Icon name="down" /></summary>
           <p>
-            Funding APR annualizes the current hourly rate and can flip. Equity
-            perps have no funding history in Pairwright.
+            Funding APR is the average of the last seven days of settled hourly
+            funding, annualized. The next-hour estimate is ignored because it
+            swings widely, especially on equity perps outside market hours.
+            Funding changes every hour and can flip.
           </p>
           <p>
             Pages follow funding rank. Each page sorts by estimated net APR after

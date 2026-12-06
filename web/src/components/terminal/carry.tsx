@@ -174,7 +174,7 @@ export function Carry() {
             {hedgeChoices.length > 1 && (
               <div className="carry-hedges">
                 <p>
-                  Hedge with <small>Short funding APR</small>
+                  Hedge with <small>Short funding APR · 7d avg</small>
                 </p>
                 <div
                   className="hedge-options"
@@ -227,8 +227,18 @@ export function Carry() {
             <dl className="carry-sources">
               {!heldHedge && (
                 <div>
-                  <dt>Short funding APR</dt>
+                  <dt>
+                    {asset.perp} short funding <small>7-day average</small>
+                  </dt>
                   <dd>{percent(fresh ? rates.fundingApr : null)}</dd>
+                </div>
+              )}
+              {stats[asset.perp] && (
+                <div className="carry-now">
+                  <dt>
+                    Next hour estimate <small>Not used in the yield</small>
+                  </dt>
+                  <dd>{percent(stats[asset.perp].fundingDailyRateNow * 365)}</dd>
                 </div>
               )}
               {asset.holdYield && (
@@ -241,7 +251,7 @@ export function Carry() {
                 <div className="carry-avoided">
                   <dt>
                     {base.perp} long funding avoided{" "}
-                    <small>Excluded from yield</small>
+                    <small>7-day average · excluded from yield</small>
                   </dt>
                   <dd>{percent(avoidedApr)}</dd>
                 </div>
@@ -250,7 +260,7 @@ export function Carry() {
           </div>
           <p className="carry-note">
             <Icon name="activity" />
-            Before fees. Funding changes hourly and can turn negative.
+            Before fees. Funding APRs are the 7-day average of settled hourly payments; the rate changes every hour and can turn negative.
           </p>
           <div
             className="carry-presets"
