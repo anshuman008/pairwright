@@ -329,7 +329,7 @@ nav .active {
 }
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   border-top: 1px solid var(--line);
   padding: 14px 0;
   background: #141617;

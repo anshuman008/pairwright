@@ -12,65 +12,12 @@ import {
 import {
   usePriceHistory,
   type HistoryWindow,
-  type HistoryPoint,
 } from "@/hooks/use-phoenix";
 import type { MarketInfo } from "@/lib/phoenix/markets";
+import { correlation, observations, ratioZ, type RatioZ, type Sample } from "@/lib/phoenix/pair-stats";
 import { group, Logo, ratio, SideLabel, type DraftLeg } from "./shared";
 
-function observations(legs: DraftLeg[], points: HistoryPoint[]) {
-  const aligned = points.filter((p) =>
-    legs.every(
-      (l) => Number.isFinite(p.close[l.symbol]) && p.close[l.symbol] > 0,
-    ),
-  );
-  const base = aligned[0]?.close;
-  if (!base) return [];
-  const baskets = legs.length > 2;
-  const sides = (["long", "short"] as const).map((side) => group(legs, side));
-  return aligned.flatMap((p) => {
-    const [long, short] = sides.map((side) => {
-      if (!baskets) return p.close[side[0].symbol];
-      const total = side.reduce((s, l) => s + Number(l.amount), 0);
-      return side.reduce(
-        (s, l) =>
-          s + ((Number(l.amount) / total) * p.close[l.symbol]) / base[l.symbol],
-        0,
-      );
-    });
-    const value = ((baskets ? 100 : 1) * long) / short;
-    return Number.isFinite(value) && value > 0
-      ? [{ time: p.time as UTCTimestamp, long, short, value }]
-      : [];
-  });
-}
-type Sample = ReturnType<typeof observations>[number];
-function correlation(samples: Sample[]) {
-  const days = [
-    ...new Map(samples.map((s) => [Math.floor(s.time / 86400), s])).values(),
-  ];
-  const returns = days
-    .slice(1)
-    .flatMap((s, i) =>
-      Math.floor(s.time / 86400) - Math.floor(days[i].time / 86400) === 1
-        ? [[Math.log(s.long / days[i].long), Math.log(s.short / days[i].short)]]
-        : [],
-    );
-  const count = returns.length;
-  if (count < 5) return { count, value: null };
-  const means = [0, 1].map(
-    (i) => returns.reduce((sum, r) => sum + r[i], 0) / count,
-  );
-  let sum = 0,
-    x = 0,
-    y = 0;
-  for (const [a, b] of returns) {
-    sum += (a - means[0]) * (b - means[1]);
-    x += (a - means[0]) ** 2;
-    y += (b - means[1]) ** 2;
-  }
-  return { count, value: x * y > 0 ? sum / Math.sqrt(x * y) : null };
-}
-function Plot({ samples, cadence }: { samples: Sample[]; cadence: number }) {
+function Plot({ samples, cadence, bands }: { samples: Sample[]; cadence: number; bands: RatioZ | null }) {
   const element = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLOutputElement>(null);
   useEffect(() => {
@@ -119,12 +66,30 @@ function Plot({ samples, cadence }: { samples: Sample[]; cadence: number }) {
         priceLineVisible: last,
         pointMarkersVisible: segment.length === 1,
         priceFormat: { type: "custom", formatter: ratio },
+        // Keep the ±2σ bands in view.
+        autoscaleInfoProvider: (base: () => { priceRange: { minValue: number; maxValue: number } } | null) => {
+          const info = base();
+          if (!info || !bands) return info;
+          return {
+            ...info,
+            priceRange: {
+              minValue: Math.min(info.priceRange.minValue, bands.lower),
+              maxValue: Math.max(info.priceRange.maxValue, bands.upper),
+            },
+          };
+        },
       });
-      series.setData(segment);
+      series.setData(segment.map((p) => ({ ...p, time: p.time as UTCTimestamp })));
+      if (last && bands) {
+        const band = { color: "#8a8f9c", lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, axisLabelColor: "#2c2d30", axisLabelTextColor: "#c9cbd3" } as const;
+        series.createPriceLine({ ...band, price: bands.mean, title: "mean" });
+        series.createPriceLine({ ...band, price: bands.upper, title: "+2σ" });
+        series.createPriceLine({ ...band, price: bands.lower, title: "−2σ" });
+      }
     });
     const lookup = new Map(samples.map((s) => [s.time, s]));
     chart.subscribeCrosshairMove((event) => {
-      const s = lookup.get(event.time as UTCTimestamp);
+      const s = lookup.get(event.time as number);
       if (tip.current)
         tip.current.textContent = s
           ? `${new Date(s.time * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC · Long ${ratio(s.long)} · Short ${ratio(s.short)} · Ratio ${ratio(s.value)}`
@@ -143,7 +108,7 @@ function Plot({ samples, cadence }: { samples: Sample[]; cadence: number }) {
       observer.disconnect();
       chart.remove();
     };
-  }, [samples, cadence]);
+  }, [samples, cadence, bands]);
   return (
     <>
       <div className="chartplot" ref={element} />
@@ -175,6 +140,7 @@ export function RatioPanel({
     .sort((a, b) => a - b);
   const cadence = intervals[Math.floor(intervals.length / 2)] ?? 86400;
   const corr = correlation(samples);
+  const z = useMemo(() => ratioZ(samples), [samples]);
   const first = samples[0],
     last = samples.at(-1);
   const change =
@@ -254,7 +220,7 @@ export function RatioPanel({
           aria-label={`${period} relative performance. Latest observation ${ratio(last?.value)}.`}
         >
           {!history.loading && !history.unavailable && samples.length > 1 ? (
-            <Plot samples={samples} cadence={cadence} />
+            <Plot samples={samples} cadence={cadence} bands={z} />
           ) : (
             <div className="chartplot chartempty">
               <div>
@@ -294,12 +260,22 @@ export function RatioPanel({
               ? "—"
               : (corr.value >= 0 ? "+" : "") + corr.value.toFixed(2),
           ],
+          [
+            "Z-score",
+            z == null ? "—" : (z.z >= 0 ? "+" : "") + z.z.toFixed(2) + "σ",
+          ],
           [period + " low", ratio(Math.min(...values))],
           [period + " high", ratio(Math.max(...values))],
         ].map(([label, value], i) => (
           <div
             key={label}
-            title={i === 0 ? `${corr.count} paired daily returns` : undefined}
+            title={
+              i === 0
+                ? `${corr.count} paired daily returns`
+                : i === 1
+                  ? `Standard deviations between the latest ratio and its ${period} mean (log scale). Dotted lines on the chart mark the mean and ±2σ.`
+                  : undefined
+            }
           >
             <span className="k">{label}</span>
             <b>{value}</b>
