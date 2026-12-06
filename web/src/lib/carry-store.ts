@@ -76,3 +76,13 @@ export function trackHedgeClose(authority: string, id: string, pending: NonNulla
 export function setCarryShortUnits(authority: string, id: string, shortUnits: number) {
   write(authority, listCarry(authority).map((r) => (r.id === id ? { ...r, shortUnits } : r)));
 }
+
+/** After a margin rebalance both legs shrink: raw spot units and short base units. */
+export function setCarrySize(authority: string, id: string, size: { spotAmount: bigint; shortUnits: number }) {
+  write(
+    authority,
+    listCarry(authority).map((r) =>
+      r.id === id ? { ...r, spotAmount: size.spotAmount.toString(), shortUnits: size.shortUnits } : r,
+    ),
+  );
+}
