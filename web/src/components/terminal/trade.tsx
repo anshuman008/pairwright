@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Icon } from "./icon";
 import { TicketEstimate } from "./ticket-estimate";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -21,6 +22,7 @@ import {
 import { Ideas, MarketPicker, type PickerTarget } from "./catalog";
 import { occupied, openQuote, useReview } from "./execution";
 import { RatioPanel } from "./ratio-panel";
+import { spotMarketFor } from "@/lib/phoenix/carry-scanner";
 
 const initial: DraftLeg[] = [
   { symbol: "NVDA", side: "long", amount: "500" },
@@ -128,6 +130,20 @@ export function Trade() {
         : l.notional;
     return (l.side === "long" ? -1 : 1) * fundingNotional * rate.dailyRate;
   });
+  // Long perps usually pay funding; a liquid spot token for the same asset pays none.
+  const spotLongs = complete
+    ? resolved.flatMap((l) => {
+        const spot = l.side === "long" ? spotMarketFor(l.symbol) : undefined;
+        const rate = funding[l.symbol];
+        return spot && rate && rate.dailyRate > 0 ? [{ spot, dailyUsd: l.notional * rate.dailyRate }] : [];
+      })
+    : [];
+  const avoidableFunding = spotLongs.reduce((s, x) => s + x.dailyUsd, 0);
+  const longLeg = legs.find((l) => l.side === "long");
+  const shortLeg = legs.find((l) => l.side === "short");
+  const spotRoute = spotLongs.length === 1 && legs.length === 2 && longLeg && shortLeg
+    ? `/carry?spot=${encodeURIComponent(longLeg.symbol)}&hedge=${encodeURIComponent(shortLeg.symbol)}&usd=${encodeURIComponent(longLeg.amount)}`
+    : null;
   let issue = accountIssue(user);
   if (!issue && account && margin + fees > openingBudget(account.withdrawableUsd))
     issue = `This pair needs about ${usd(margin + fees)} including opening fees. Your opening budget is ${usd(openingBudget(account.withdrawableUsd))} after reserving 10% of free collateral. Reduce size by editing the legs, or add collateral on Phoenix.`;
@@ -256,6 +272,17 @@ export function Trade() {
               ) : <span className="estimate-unavailable">Unavailable</span>}
             </TicketEstimate>
           </dl>
+          {avoidableFunding >= 0.01 && (
+            <p className="accountnote spot-alternative">
+              The long {spotLongs.length > 1 ? "legs pay" : "leg pays"} about {usd(avoidableFunding)}/day in funding.
+              Holding {spotLongs.map((x) => x.spot.spotSymbol).join(", ")} as spot pays none.{" "}
+              {spotRoute && (
+                <Link href={spotRoute}>
+                  Open as {spotLongs[0].spot.spotSymbol} spot + {shortLeg?.symbol} short <Icon name="next" />
+                </Link>
+              )}
+            </p>
+          )}
           <dl className="ticket-collateral">
             <Row label="Free collateral">{usd(account?.withdrawableUsd)}</Row>
           </dl>
