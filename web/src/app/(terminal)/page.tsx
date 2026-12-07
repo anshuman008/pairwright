@@ -2,9 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { connection } from "next/server";
-import { Trade } from "@/components/terminal/trade";
+import PairwrightApp from "@/components/pairwright-v2/PairwrightApp";
 import { decodeLegs, encodeLegs } from "@/lib/phoenix/pair-stats";
-import "./order-ticket.css";
 
 /** Shared pair links (/?legs=…) get their own title and preview card. */
 export async function generateMetadata({ searchParams }: PageProps<"/">): Promise<Metadata> {
@@ -35,7 +34,7 @@ async function Connection() {
 export default function Home() {
   return (
     <>
-      <Trade />
+      <PairwrightApp initialView="terminal" initialTab="trade" />
       <Suspense fallback={null}>
         <Connection />
       </Suspense>

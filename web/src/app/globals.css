@@ -15,6 +15,7 @@
   --color-warning-bg: #2b241b;
 }
 
+@layer components {
 :root {
   --brand-accent: #c6affb;
   --brand-tint: #242032;
@@ -1093,4 +1094,5 @@ summary:focus-visible {
   .emptyposition p {
     max-width: 270px;
   }
+}
 }

@@ -13,7 +13,9 @@ export function TerminalShell({ children }: { children: ReactNode }) {
   const { setVisible } = useWalletModal();
   const { authority, account, error } = usePhoenixAccount();
   const [menu, setMenu] = useState(false);
-  if (path === "/dev") return children;
+  if (path === "/" || path === "/carry" || path === "/positions" || path === "/dev") {
+    return children;
+  }
   const status = error
     ? "Account unavailable"
     : !account
