@@ -1,0 +1,21 @@
+{
+  "name": "pairwright-films",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.tsx",
+    "render:launch": "remotion render src/index.tsx PairwrightLaunch out/pairwright-launch.mp4 --codec=h264 --concurrency=8",
+    "render:pitch": "remotion render src/index.tsx PairwrightPitch out/pairwright-pitch.mp4 --codec=h264 --concurrency=8"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,219 @@
+@font-face {
+  font-family: DM;
+  src: url("../public/dm-sans-latin-wght-normal.woff2");
+  font-weight: 100 1000;
+}
+@font-face {
+  font-family: Geist;
+  src: url("../public/geist-latin-wght-normal.woff2");
+  font-weight: 100 900;
+}
+* {
+  box-sizing: border-box;
+}
+.film {
+  --canvas: #0c1015;
+  --panel: #11171e;
+  --inset: #171e27;
+  --line: #2b3541;
+  --text: #eff3f8;
+  --sub: #a2aebd;
+  --blue: #98bdff;
+  --green: #79dfb0;
+  --red: #ff9d9f;
+  --amber: #f4c477;
+  background:
+    radial-gradient(ellipse at 80% 52%, #18263a 0, transparent 51%),
+    var(--canvas);
+  color: var(--text);
+  font:
+    400 32px DM,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.top,
+.foot {
+  position: absolute;
+  left: 90px;
+  right: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.top {
+  top: 54px;
+}
+.foot {
+  bottom: 42px;
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+.brand,
+.line,
+.duo,
+.val {
+  display: flex;
+  align-items: center;
+}
+.brand {
+  gap: 14px;
+  font: 570 32px Geist;
+  letter-spacing: -1.6px;
+}
+.brand img {
+  width: 43px;
+}
+.micro,
+.tag {
+  font: 500 21px/1.25 monospace;
+  letter-spacing: 1px;
+}
+.micro {
+  color: var(--sub);
+}
+.tag {
+  color: var(--blue);
+  text-transform: uppercase;
+}
+.main {
+  position: absolute;
+  inset: 158px 90px 132px;
+  display: grid;
+  grid-template-columns: 770px 1fr;
+  gap: 75px;
+  align-items: center;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font: 540 82px/1.04 Geist;
+  letter-spacing: -5px;
+  white-space: pre-line;
+  margin: 30px 0;
+}
+p {
+  font: 410 34px/1.36 DM;
+  color: var(--sub);
+  max-width: 730px;
+}
+.card {
+  background: linear-gradient(135deg, #1c2734 0%, #11171e 62%);
+  border: 1.5px solid #435163;
+  border-radius: 26px;
+  padding: 35px 38px;
+  box-shadow:
+    0 26px 55px #0004,
+    inset 0 1px #ffffff10;
+}
+.line {
+  justify-content: space-between;
+  gap: 16px;
+}
+.sub {
+  color: var(--sub);
+}
+.blue {
+  color: var(--blue);
+}
+.green {
+  color: var(--green);
+}
+.red {
+  color: var(--red);
+}
+.amber {
+  color: var(--amber);
+}
+.rule {
+  height: 1px;
+  background: var(--line);
+  margin: 26px 0;
+}
+.row {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.number {
+  font: 480 92px/1 Geist;
+  letter-spacing: -6px;
+  font-variant-numeric: tabular-nums;
+}
+.panelTitle {
+  font: 520 43px/1.16 Geist;
+  letter-spacing: -1.8px;
+  margin: 10px 0 22px;
+}
+.note {
+  font: 450 24px/1.4 DM;
+  color: var(--sub);
+}
+.pill {
+  font: 550 23px/1.2 Geist;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  padding: 7px 13px;
+  white-space: nowrap;
+}
+.well {
+  background: #0c121a;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 22px;
+}
+.flow {
+  display: grid;
+  gap: 13px;
+}
+.duo {
+  gap: 14px;
+}
+.duo > * {
+  flex: 1;
+}
+.status {
+  background: #182b28;
+  color: var(--green);
+  padding: 18px 22px;
+  border-radius: 12px;
+  margin-top: 18px;
+  font-weight: 520;
+}
+.symbol {
+  font: 500 46px Geist;
+  letter-spacing: -2px;
+}
+.big {
+  font: 540 108px/1.02 Geist;
+  letter-spacing: -7px;
+}
+.domain {
+  color: var(--blue);
+  font: 500 57px/1.2 Geist;
+  letter-spacing: -3px;
+}
+.gridbg {
+  background-image:
+    linear-gradient(#98bdff0c 1px, transparent 1px),
+    linear-gradient(90deg, #98bdff0c 1px, transparent 1px);
+  background-size: 50px 50px;
+}
+.frame {
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  position: relative;
+}
+.markfield {
+  position: relative;
+  background: radial-gradient(ellipse at center, #9b87d71c, transparent 68%);
+}
+.business {
+  border-left: 2px solid var(--blue);
+  padding: 52px 58px;
+  background: linear-gradient(90deg, #98bdff10, transparent);
+}
