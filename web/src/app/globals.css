@@ -1,32 +1,39 @@
 @import "tailwindcss";
 @theme {
-  --color-canvas: #080a0b;
-  --color-panel: #131416;
-  --color-inset: #1c1d1f;
-  --color-border: #292a2d;
-  --color-input-border: #393a3d;
-  --color-text: #f7f7f8;
-  --color-secondary: #a8a7b1;
-  --color-action: #e6e6e9;
-  --color-action-ink: #151517;
-  --color-long: #69dc80;
-  --color-short: #fa93a1;
-  --color-warning: #f4c477;
-  --color-warning-bg: #2b241b;
+  --color-canvas: #040405;
+  --color-panel: #0a0b0d;
+  --color-inset: #101215;
+  --color-border: rgba(255, 255, 255, 0.085);
+  --color-input-border: rgba(255, 255, 255, 0.14);
+  --color-text: #f4f4f5;
+  --color-secondary: #a1a1aa;
+  --color-action: #f4f4f5;
+  --color-action-ink: #040405;
+  --color-long: #4ade80;
+  --color-short: #f87171;
+  --color-warning: #d4b483;
+  --color-warning-bg: rgba(212, 180, 131, 0.12);
 }
 
 @layer components {
 :root {
-  --brand-accent: #c6affb;
-  --brand-tint: #242032;
-  --brand-edge: #ac87ed33;
-  --brand-wash: radial-gradient(ellipse at 0% 0%, #a180e51d, transparent 70%), linear-gradient(110deg, #19161f, #101114);
-  --brand-selection: linear-gradient(110deg, #332a46, #211e28);
+  --brand-accent: #e4e8e5;
+  --brand-tint: rgba(216, 226, 218, 0.085);
+  --brand-edge: rgba(216, 226, 218, 0.22);
+  --brand-wash:
+    radial-gradient(ellipse 85% 65% at 98% 0%, rgba(216, 226, 218, 0.15), transparent 68%),
+    radial-gradient(ellipse 60% 50% at 4% 100%, rgba(145, 165, 154, 0.07), transparent 65%),
+    linear-gradient(155deg, #0d0f12, #07080a);
+  --brand-selection: linear-gradient(110deg, rgba(216, 226, 218, 0.14), rgba(255, 255, 255, 0.04));
   --figure-font: "Geist Variable", "DM Sans Variable", sans-serif;
-  --report-surface: linear-gradient(155deg, #ffffff04, transparent 45%), linear-gradient(180deg, #111315, #101213 48%, #0b0d0f);
-  --raised-surface: linear-gradient(140deg, #ffffff06, transparent 48%), linear-gradient(180deg, #1a191c, #151517 80%, #121214);
-  --edge-light: inset 0 1px 0 #ffffff09;
-  --silver-surface: linear-gradient(174deg, #ffffff60, transparent 42%), linear-gradient(180deg, #fdfdfd 0%, #ededed 42%, #c3c3c3 89%, #cdcdcd);
+  --report-surface:
+    radial-gradient(ellipse 75% 50% at 96% 0%, rgba(216, 226, 218, 0.085), transparent 68%),
+    linear-gradient(180deg, #0c0e11, #08090b 58%, #060709);
+  --raised-surface:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.04), transparent 50%),
+    linear-gradient(180deg, #111316, #0b0c0f);
+  --edge-light: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --silver-surface: linear-gradient(174deg, #ffffff, #f4f4f5 55%, #e4e4e7 100%);
   --bg: var(--color-canvas);
   --panel: var(--color-panel);
   --inset: var(--color-inset);
@@ -36,7 +43,7 @@
   --blue: var(--color-action);
   --long: var(--color-long);
   --short: var(--color-short);
-  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   color-scheme: dark;
 }
 * {

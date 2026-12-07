@@ -233,33 +233,83 @@ export function AtomicJoin({
   close?: boolean;
   stage?: string;
 }) {
+  const uid = useId().replace(/:/g, "");
   const settled = stage === "confirmed";
+  const confirming = stage === "confirming";
   const action = close ? "close" : "open";
   return (
     <div className="join">
-      <svg viewBox="0 0 48 34" fill="none" aria-hidden="true" strokeWidth="2">
+      <svg viewBox="0 0 60 38" fill="none" aria-hidden="true" className="join-svg">
         {legs.map((l, i) => {
-          const y = 5 + (i * 24) / Math.max(1, legs.length - 1);
+          const y = 7 + (i * 24) / Math.max(1, legs.length - 1);
+          const pid = `aj-${uid}-${i}`;
+          const color = l.side === "long" ? "var(--long)" : "var(--short)";
           return (
-            <path
-              key={i}
-              d={`M2 ${y}h9L22 17h12`}
-              stroke={l.side === "long" ? "var(--long)" : "var(--short)"}
-            />
+            <g key={pid}>
+              <path
+                id={pid}
+                d={`M 3 ${y} C 16 ${y}, 19 19, 36 19`}
+                stroke={settled ? "var(--long)" : color}
+                strokeOpacity={settled ? 0.8 : 0.65}
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              {!settled && (
+                <circle r={confirming ? "2.1" : "1.6"} fill="#F4F4F5" opacity={confirming ? "0.95" : "0.78"}>
+                  <animateMotion
+                    dur={confirming ? "0.65s" : "2.4s"}
+                    begin={`${i * 0.45}s`}
+                    repeatCount="indefinite"
+                  >
+                    <mpath href={`#${pid}`} />
+                  </animateMotion>
+                </circle>
+              )}
+            </g>
           );
         })}
-        {settled ? (
-          <path d="m32 16 4 4 9-10" stroke="var(--long)" />
-        ) : (
-          <rect
-            className={stage === "confirming" ? "pulse" : ""}
-            x="33"
-            y="12"
-            width="10"
-            height="10"
-            rx="2"
-            stroke="var(--blue)"
+        <circle
+          cx="46"
+          cy="19"
+          r="9.5"
+          fill="#07080a"
+          stroke={settled ? "var(--long)" : "rgba(255,255,255,0.22)"}
+          strokeWidth="1.2"
+        />
+        {confirming && (
+          <circle
+            cx="46"
+            cy="19"
+            r="12"
+            fill="none"
+            stroke="#F4F4F5"
+            strokeWidth="1.2"
+            strokeDasharray="16 14"
+            strokeLinecap="round"
+            className="join-spin"
           />
+        )}
+        {settled ? (
+          <path
+            d="M42.2 19.2 44.8 21.8 50.2 16.2"
+            stroke="var(--long)"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <g>
+            <rect
+              x="42.5"
+              y="15.5"
+              width="7"
+              height="7"
+              rx="1.8"
+              stroke="#F4F4F5"
+              strokeWidth="1.15"
+            />
+            <circle cx="46" cy="19" r="1.4" fill="#F4F4F5" />
+          </g>
         )}
       </svg>
       <div>

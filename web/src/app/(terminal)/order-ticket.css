@@ -91,8 +91,9 @@
   height: 37px;
 }
 .pair-analytics .period.sel {
-  color: #e5d7ff;
+  color: #f4f4f5;
   background: var(--brand-tint);
+  border: 1px solid var(--brand-edge);
 }
 .pair-workspace .ideas .cards {
   display: grid;
@@ -118,7 +119,7 @@
   border-top: 1px solid #ffffff0c;
 }
 .pair-workspace .ideas .card:hover:enabled {
-  background: #bca5ed0c;
+  background: rgba(216, 226, 218, 0.055);
 }
 .pair-workspace .ideas .card:focus-visible {
   outline-offset: -3px;
@@ -273,7 +274,7 @@
   flex-direction: column;
   min-width: 0;
   background:
-    radial-gradient(ellipse at top right, #a483d90c, transparent 65%),
+    radial-gradient(ellipse at top right, rgba(216, 226, 218, 0.12), transparent 65%),
     var(--report-surface);
 }
 .idea-preview-body {

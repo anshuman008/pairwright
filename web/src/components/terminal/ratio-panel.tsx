@@ -27,13 +27,13 @@ function Plot({ samples, cadence, bands }: { samples: Sample[]; cadence: number;
       height: el.clientHeight,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: "#a8a7b1",
+        textColor: "#8b9099",
         fontSize: 11,
       },
       rightPriceScale: { borderVisible: false },
       grid: {
         vertLines: { visible: false },
-        horzLines: { color: "#292a2d", style: LineStyle.Dashed },
+        horzLines: { color: "rgba(255,255,255,0.06)", style: LineStyle.Dashed },
       },
       timeScale: {
         borderVisible: false,
@@ -58,10 +58,10 @@ function Plot({ samples, cadence, bands }: { samples: Sample[]; cadence: number;
     segments.forEach((segment, i) => {
       const last = i === segments.length - 1;
       const series = chart.addSeries(AreaSeries, {
-        lineColor: "#bda5ef",
+        lineColor: "#e4e8e5",
         lineWidth: 2,
-        topColor: "rgba(173,139,238,.18)",
-        bottomColor: "rgba(173,139,238,.01)",
+        topColor: "rgba(216, 226, 218, 0.18)",
+        bottomColor: "rgba(216, 226, 218, 0.01)",
         lastValueVisible: last,
         priceLineVisible: last,
         pointMarkersVisible: segment.length === 1,

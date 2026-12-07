@@ -13,9 +13,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
   const { setVisible } = useWalletModal();
   const { authority, account, error } = usePhoenixAccount();
   const [menu, setMenu] = useState(false);
-  if (path === "/" || path === "/carry" || path === "/positions" || path === "/dev") {
-    return children;
-  }
+  if (path === "/dev") return children;
   const status = error
     ? "Account unavailable"
     : !account
@@ -53,7 +51,18 @@ export function TerminalShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="rail-account">
           <span className="rail-network">
-            <i className="dot" />
+            <svg viewBox="0 0 24 24" className="rail-pulse-svg" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.2" fill="none" stroke="#4ADE80" strokeWidth="1" opacity="0">
+                <animate attributeName="r" values="3.2;10.5" dur="2.4s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.72;0" dur="2.4s" repeatCount="indefinite" />
+              </circle>
+              <circle cx="12" cy="12" r="3.2" fill="none" stroke="#4ADE80" strokeWidth="0.8" opacity="0">
+                <animate attributeName="r" values="3.2;10.5" dur="2.4s" begin="1.15s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.5;0" dur="2.4s" begin="1.15s" repeatCount="indefinite" />
+              </circle>
+              <circle cx="12" cy="12" r="5.4" fill="none" stroke="#4ADE80" strokeOpacity="0.28" strokeWidth="0.75" />
+              <circle cx="12" cy="12" r="2.3" fill="#6EE7B7" />
+            </svg>
             Solana mainnet
           </span>
           {authority && <span className="rail-status">{status}</span>}

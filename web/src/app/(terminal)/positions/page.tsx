@@ -1,7 +1,6 @@
-import PairwrightApp from "@/components/pairwright-v2/PairwrightApp";
-
+import "../carry/carry.css";
+import { Positions } from "@/components/terminal/positions";
 export const metadata = { title: "Positions · Pairwright" };
-
 export default function PositionsPage() {
-  return <PairwrightApp initialView="terminal" initialTab="positions" />;
+  return <Positions />;
 }

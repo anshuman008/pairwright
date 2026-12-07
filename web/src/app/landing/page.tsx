@@ -26,5 +26,5 @@ export const metadata: Metadata = {
 };
 
 export default function LandingPage() {
-  return <PairwrightApp initialView="landing" />;
+  return <PairwrightApp />;
 }
