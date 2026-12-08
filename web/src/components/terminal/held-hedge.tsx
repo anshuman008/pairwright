@@ -17,6 +17,7 @@ import { CARRY_ASSETS } from "@/lib/phoenix/carry";
 import { CarrySpotLogo } from "./carry-spot-logo";
 import { openingBudget, solscanTx } from "@/lib/phoenix/pair";
 import { Icon } from "./icon";
+import { ShareCarry } from "./share-trade";
 import { PhoenixFundsActions } from "./phoenix-funds";
 import { quantity } from "./carry-review";
 import {
@@ -317,6 +318,15 @@ export function HeldHedgeReview({
         >
           View on Solscan <Icon name="external" />
         </a>
+      )}
+      {state.stage === "confirmed" && !record && (
+        <ShareCarry
+          carry={{ asset: "jitosol", short: plan?.short.units }}
+          label="JitoSOL"
+          perp="SOL"
+          held
+          signature={state.signature}
+        />
       )}
       {state.stage === "idle" && !error ? (
         <button className="cta" disabled={!plan || !!blocker} onClick={sign}>

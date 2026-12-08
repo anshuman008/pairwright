@@ -19,6 +19,7 @@ import {
   usePhoenixAccount,
 } from "./shared";
 import { percent } from "./carry-history";
+import { ShareCarry } from "./share-trade";
 
 export const quantity = (n: number) =>
   Number.isFinite(n)
@@ -202,6 +203,14 @@ export function CarryReview({
         >
           View transaction on Solscan <Icon name="external" />
         </a>
+      )}
+      {state.stage === "confirmed" && !record && (
+        <ShareCarry
+          carry={{ asset: asset.id, usd: amount, short: plan?.short.units }}
+          label={asset.label}
+          perp={asset.perp}
+          signature={state.signature}
+        />
       )}
       {state.stage === "idle" && !error ? (
         <button className="cta" disabled={!ready} onClick={sign}>

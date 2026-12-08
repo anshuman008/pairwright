@@ -14,6 +14,7 @@ import {
   HEDGE_PERPS,
   SPOT_MARKETS,
   spotMarketFor,
+  resolveCarryAsset,
 } from "@/lib/phoenix/carry-scanner";
 import { CarryScanner } from "./carry-scanner";
 import { CarryTicket } from "./carry-ticket";
@@ -30,15 +31,20 @@ export function Carry() {
   const stats = useMarketStats();
   const { authority } = usePhoenixAccount();
   // Deep link from the pair ticket: /carry?spot=COIN&hedge=BTC&usd=500
+  // Shared carry link: /carry?asset=jitosol&usd=10 (asset ids as in resolveCarryAsset).
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
-    const spotMarket = spotMarketFor(query.get("spot") ?? "");
-    if (!spotMarket) return;
     const size = Number(query.get("usd"));
+    const shared = query.get("asset") ? resolveCarryAsset(query.get("asset")!) : undefined;
+    const sharedSpot = shared && SPOT_MARKETS.find((m) => m.spotMint === shared.spotMint);
+    const preset = shared && CARRY_ASSETS.find((a) => a.id === shared.id);
+    const spotMarket = sharedSpot ?? spotMarketFor(query.get("spot") ?? "");
+    if (!preset && !spotMarket) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
-    setBase(carryAssetFor(spotMarket));
-    setHedge(query.get("hedge"));
+    setBase(preset ?? carryAssetFor(spotMarket!));
+    setHedge(preset ? null : shared ? (shared.perp !== spotMarket!.perp ? shared.perp : null) : query.get("hedge"));
     if (size > 0) setAmount(String(size));
+    if (shared) window.history.replaceState(null, "", window.location.pathname);
   }, []);
   const spot =
     base.id === "jitosol"
