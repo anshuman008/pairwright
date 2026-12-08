@@ -1,5 +1,7 @@
-// Share card for a pair link: /api/og/pair?legs=NVDA:long:500,AMD:short:500
-// Rendered as a 1200×630 PNG for X / Telegram / Discord link previews.
+// Share card for a pair link: /api/og/pair?legs=NVDA:long:500,AMD:short:500[&tx=<signature>]
+// Rendered as a 1200×630 PNG for X / Telegram / Discord link previews, in the
+// terminal's obsidian theme. With a `tx` that confirms on Solana and touched
+// Phoenix, the card shows the pair as opened; otherwise it is a plain pair card.
 import { ImageResponse } from "next/og";
 import { connection } from "next/server";
 import { loadHistory } from "@/lib/phoenix/history";
@@ -12,97 +14,147 @@ import {
   type Sample,
   type StatLeg,
 } from "@/lib/phoenix/pair-stats";
+import { confirmedPhoenixTx, isSignature } from "@/lib/phoenix/share";
 
 const size = { width: 1200, height: 630 };
 const c = {
-  canvas: "#0C1015",
-  panel: "#11171E",
-  border: "#2B3541",
-  text: "#EFF3F8",
-  muted: "#A2AEBD",
-  action: "#98BDFF",
-  long: "#79DFB0",
-  short: "#FF9D9F",
-  line: "#bda5ef",
+  canvas: "#040405",
+  panel: "#0a0b0d",
+  inset: "#101215",
+  border: "rgba(255,255,255,0.09)",
+  text: "#f4f4f5",
+  muted: "#a1a1aa",
+  long: "#4ade80",
+  short: "#f87171",
+  mint: "#6ee7b7",
 };
 
 const money = (n: number) =>
   "$" + (n >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: 0 }) : n.toFixed(n % 1 ? 2 : 0));
 const signed = (n: number, digits = 2) => (n >= 0 ? "+" : "") + n.toFixed(digits);
 
-function Logo() {
+/** The Pairwright mark (same artwork as app/icon.svg). */
+function Logo({ size = 48 }: { size?: number }) {
   return (
-    <svg width="44" height="44" viewBox="0 0 36 36">
+    <svg width={size} height={size} viewBox="0 0 64 64">
       <defs>
-        <linearGradient id="tile" x1="0" y1="0" x2="0.85" y2="1">
-          <stop offset="0" stopColor="#e4d7ff" />
-          <stop offset="1" stopColor="#a384e9" />
+        <linearGradient id="bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#171A1D" />
+          <stop offset="0.52" stopColor="#0B0C0E" />
+          <stop offset="1" stopColor="#050608" />
+        </linearGradient>
+        <linearGradient id="a" x1="16" y1="15" x2="34" y2="43" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#FFFFFF" />
+          <stop offset="1" stopColor="#D4D8D6" />
+        </linearGradient>
+        <linearGradient id="b" x1="30" y1="21" x2="48" y2="49" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#B8C2BC" />
+          <stop offset="1" stopColor="#71777A" />
         </linearGradient>
       </defs>
-      <rect x="0.5" y="0.5" width="35" height="35" rx="10" fill="url(#tile)" />
-      <path fill="#221833" d="M6 22 15.2 9.5h6.6L12.6 22zm8 4 9.2-12.5h6.6L20.6 26z" />
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" />
+      <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" fill="none" stroke="#FFFFFF" strokeOpacity="0.18" strokeWidth="1.5" />
+      <path d="M25.5 16H36.5L24.5 41H13.5L25.5 16Z" fill="url(#a)" />
+      <path d="M39.5 23H50.5L38.5 48H27.5L39.5 23Z" fill="url(#b)" />
+      <circle cx="32" cy="32" r="2.7" fill="#6EE7B7" />
+    </svg>
+  );
+}
+
+function Arrow({ up, color }: { up: boolean; color: string }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      {up ? <path d="M3 17l6-6 4 4 8-8M15 7h6v6" /> : <path d="M3 7l6 6 4-4 8 8M15 17h6v-6" />}
     </svg>
   );
 }
 
 function Spark({ samples, width, height }: { samples: Sample[]; width: number; height: number }) {
   const values = samples.map((s) => s.value);
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
+  const z = ratioZ(samples);
+  const lo = Math.min(...values, ...(z ? [z.lower] : []));
+  const hi = Math.max(...values, ...(z ? [z.upper] : []));
   const span = hi - lo || 1;
-  const pts = values.map((v, i) => [
-    (i / (values.length - 1)) * width,
-    height - 6 - ((v - lo) / span) * (height - 12),
-  ]);
-  const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const y = (v: number) => height - 8 - ((v - lo) / span) * (height - 16);
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * width, y(v)]);
+  const line = pts.map(([x, py], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${py.toFixed(1)}`).join(" ");
   const area = `${line} L${width} ${height} L0 ${height} Z`;
+  const guide = (v: number, dash: string, opacity: number) => (
+    <path d={`M0 ${y(v).toFixed(1)} H${width}`} stroke="#FFFFFF" strokeOpacity={opacity} strokeWidth="1.5" strokeDasharray={dash} />
+  );
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
       <defs>
         <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="rgba(173,139,238,0.28)" />
-          <stop offset="1" stopColor="rgba(173,139,238,0)" />
+          <stop offset="0" stopColor="rgba(244,244,245,0.16)" />
+          <stop offset="1" stopColor="rgba(244,244,245,0)" />
         </linearGradient>
       </defs>
+      {z && guide(z.upper, "3 6", 0.28)}
+      {z && guide(z.mean, "8 6", 0.4)}
+      {z && guide(z.lower, "3 6", 0.28)}
       <path d={area} fill="url(#fill)" />
-      <path d={line} fill="none" stroke={c.line} strokeWidth="4" strokeLinejoin="round" />
+      <path d={line} fill="none" stroke={c.text} strokeWidth="3" strokeLinejoin="round" />
     </svg>
   );
 }
 
 function Leg({ leg }: { leg: StatLeg }) {
   const long = leg.side === "long";
+  const tone = long ? c.long : c.short;
   return (
     <div
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 12,
-        padding: "10px 18px",
+        gap: 10,
+        padding: "10px 16px",
         borderRadius: 12,
-        border: `2px solid ${long ? "rgba(121,223,176,0.35)" : "rgba(255,157,159,0.35)"}`,
-        background: long ? "rgba(121,223,176,0.08)" : "rgba(255,157,159,0.08)",
+        border: `1px solid ${c.border}`,
+        background: c.panel,
       }}
     >
-      <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: 1, color: long ? c.long : c.short }}>
-        {long ? "LONG" : "SHORT"}
-      </span>
-      <span style={{ fontSize: 28, fontWeight: 700, color: c.text }}>{leg.symbol}</span>
-      <span style={{ fontSize: 22, color: c.muted }}>{money(Number(leg.amount))}</span>
+      <Arrow up={long} color={tone} />
+      <span style={{ fontSize: 20, color: tone }}>{long ? "Long" : "Short"}</span>
+      <span style={{ fontSize: 26, color: c.text, marginLeft: 4 }}>{leg.symbol}</span>
+      <span style={{ fontSize: 21, color: c.muted }}>{money(Number(leg.amount))}</span>
     </div>
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ fontSize: 18, color: c.muted, letterSpacing: 1 }}>{label}</span>
-      <span style={{ fontSize: 34, fontWeight: 700, color: tone ?? c.text }}>{value}</span>
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
+      <span style={{ fontSize: 19, color: c.muted }}>{label}</span>
+      <span style={{ fontSize: 34, color: c.text }}>{value}</span>
     </div>
   );
 }
 
-function Frame({ children }: { children: React.ReactNode }) {
+function Badge() {
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        padding: "8px 16px",
+        borderRadius: 999,
+        border: "1px solid rgba(110,231,183,0.35)",
+        background: "rgba(110,231,183,0.08)",
+        color: c.mint,
+        fontSize: 19,
+      }}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={c.mint} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+      Opened on Solana mainnet
+    </div>
+  );
+}
+
+function Frame({ right, footer, children }: { right: React.ReactNode; footer: string; children: React.ReactNode }) {
   return (
     <div
       style={{
@@ -110,18 +162,19 @@ function Frame({ children }: { children: React.ReactNode }) {
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        background: `radial-gradient(circle at 85% 10%, #1b2230 0%, ${c.canvas} 55%)`,
+        backgroundColor: c.canvas,
+        backgroundImage: "radial-gradient(circle at 100% 0%, rgba(216,226,218,0.09) 0%, rgba(4,4,5,0) 34%)",
         color: c.text,
-        padding: "44px 56px",
+        padding: "42px 56px 38px",
         fontFamily: "sans-serif",
       }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <Logo />
-          <span style={{ fontSize: 30, fontWeight: 700 }}>Pairwright</span>
+          <span style={{ fontSize: 30, letterSpacing: -0.5 }}>Pairwright</span>
         </div>
-        <span style={{ fontSize: 20, color: c.muted, letterSpacing: 2 }}>PHOENIX PERPS · SOLANA</span>
+        {right}
       </div>
       {children}
       <div
@@ -132,28 +185,30 @@ function Frame({ children }: { children: React.ReactNode }) {
           marginTop: "auto",
           paddingTop: 18,
           borderTop: `1px solid ${c.border}`,
-          fontSize: 22,
+          fontSize: 21,
         }}
       >
-        <span style={{ color: c.muted }}>Every leg in one Solana transaction. All fill, or none do.</span>
-        <span style={{ color: c.action, fontWeight: 700 }}>app.pairwright.xyz</span>
+        <span style={{ color: c.muted }}>{footer}</span>
+        <span style={{ color: c.text }}>app.pairwright.xyz</span>
       </div>
     </div>
   );
 }
 
+const muted = (text: string) => <span style={{ fontSize: 18, color: c.muted, letterSpacing: 2 }}>{text}</span>;
 const headers = { "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400" };
 
 export async function GET(request: Request) {
   await connection();
-  const legs = decodeLegs(new URL(request.url).searchParams.get("legs"));
+  const params = new URL(request.url).searchParams;
+  const legs = decodeLegs(params.get("legs"));
   if (!legs) {
     return new ImageResponse(
       (
-        <Frame>
-          <div style={{ display: "flex", flexDirection: "column", marginTop: 90, gap: 20 }}>
-            <span style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05 }}>Hedged trades on Solana.</span>
-            <span style={{ fontSize: 34, color: c.muted }}>Pairs, baskets and cash-and-carry in one signature.</span>
+        <Frame right={muted("PHOENIX PERPS · SOLANA")} footer="Every leg in one Solana transaction. All fill, or none do.">
+          <div style={{ display: "flex", flexDirection: "column", marginTop: 92, gap: 22 }}>
+            <span style={{ fontSize: 78, lineHeight: 1.04, letterSpacing: -2 }}>Hedged trades on Solana.</span>
+            <span style={{ fontSize: 32, color: c.muted }}>Pairs, baskets and cash-and-carry in one signature.</span>
           </div>
         </Frame>
       ),
@@ -161,29 +216,33 @@ export async function GET(request: Request) {
     );
   }
 
-  const longs = legs.filter((l) => l.side === "long");
-  const shorts = legs.filter((l) => l.side === "short");
-  let samples: Sample[] = [];
-  try {
-    samples = observations(legs, await loadHistory(legs.map((l) => l.symbol), "30D"));
-  } catch {
-    // Render the card without history rather than failing the preview.
-  }
+  const tx = params.get("tx");
+  const [opened, samples] = await Promise.all([
+    isSignature(tx) ? confirmedPhoenixTx(tx) : Promise.resolve(false),
+    loadHistory(legs.map((l) => l.symbol), "30D")
+      .then((points) => observations(legs, points))
+      // Render the card without history rather than failing the preview.
+      .catch((): Sample[] => []),
+  ]);
   const first = samples[0];
   const last = samples.at(-1);
   const change = first && last ? (last.value / first.value - 1) * 100 : null;
   const beta = hedgeBeta(samples);
   const corr = correlation(samples).value;
   const z = ratioZ(samples);
-  const title = `${longs.map((l) => l.symbol).join(" + ")} / ${shorts.map((l) => l.symbol).join(" + ")}`;
+  const names = (side: "long" | "short") => legs.filter((l) => l.side === side).map((l) => l.symbol).join(" + ");
+  const title = `${names("long")} / ${names("short")}`;
+  const footer = opened
+    ? `Tx ${tx!.slice(0, 4)}…${tx!.slice(-4)} · every leg filled in one transaction`
+    : "Every leg in one Solana transaction. All fill, or none do.";
 
   return new ImageResponse(
     (
-      <Frame>
-        <div style={{ display: "flex", marginTop: 34, gap: 40 }}>
-          <div style={{ display: "flex", flexDirection: "column", width: 560, gap: 22 }}>
-            <span style={{ fontSize: title.length > 22 ? 52 : 68, fontWeight: 700, lineHeight: 1.05 }}>{title}</span>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+      <Frame right={opened ? <Badge /> : muted("PHOENIX PERPS · SOLANA")} footer={footer}>
+        <div style={{ display: "flex", marginTop: 30, gap: 34 }}>
+          <div style={{ display: "flex", flexDirection: "column", width: 540, gap: 22, paddingTop: 6 }}>
+            <span style={{ fontSize: title.length > 20 ? 38 : title.length > 12 ? 52 : 70, lineHeight: 1.04, letterSpacing: -2 }}>{title}</span>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
               {legs.map((l) => (
                 <Leg key={l.symbol} leg={l} />
               ))}
@@ -194,36 +253,43 @@ export async function GET(request: Request) {
               display: "flex",
               flexDirection: "column",
               flex: 1,
-              padding: "20px 24px",
-              borderRadius: 20,
+              padding: "18px 22px 16px",
+              borderRadius: 18,
               border: `1px solid ${c.border}`,
               background: c.panel,
             }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <span style={{ fontSize: 20, color: c.muted, letterSpacing: 1 }}>
-                {legs.length > 2 ? "RELATIVE INDEX · 30D" : "PRICE RATIO · 30D"}
+              <span style={{ fontSize: 18, color: c.muted }}>
+                {legs.length > 2 ? "Relative index · 30D" : "Mark price ratio · 30D"}
               </span>
               {change != null && (
-                <span style={{ fontSize: 34, fontWeight: 700, color: change >= 0 ? c.long : c.short }}>
-                  {signed(change)}%
-                </span>
+                <span style={{ fontSize: 26, color: change >= 0 ? c.long : c.short }}>{signed(change)}%</span>
               )}
             </div>
-            <div style={{ display: "flex", marginTop: 14 }}>
+            <div style={{ display: "flex", marginTop: 12 }}>
               {samples.length > 1 ? (
-                <Spark samples={samples} width={436} height={190} />
+                <Spark samples={samples} width={474} height={196} />
               ) : (
-                <span style={{ fontSize: 22, color: c.muted, height: 190 }}>Price history unavailable</span>
+                <span style={{ fontSize: 22, color: c.muted, height: 196 }}>Price history unavailable</span>
               )}
             </div>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 64, marginTop: 30 }}>
-          <Stat label="BETA" value={beta.beta != null && !beta.issue ? beta.beta.toFixed(2) : "—"} />
-          <Stat label="CORRELATION" value={corr != null ? signed(corr) : "—"} />
-          <Stat label="Z-SCORE" value={z ? signed(z.z) : "—"} />
-          <Stat label="LEGS" value={`${legs.length} · 1 signature`} tone={c.action} />
+        <div
+          style={{
+            display: "flex",
+            marginTop: 28,
+            padding: "18px 24px",
+            borderRadius: 16,
+            border: `1px solid ${c.border}`,
+            background: c.panel,
+          }}
+        >
+          <Stat label="Beta" value={beta.beta != null && !beta.issue ? beta.beta.toFixed(2) : "—"} />
+          <Stat label="30D corr." value={corr != null ? signed(corr) : "—"} />
+          <Stat label="Z-score" value={z ? signed(z.z) : "—"} />
+          <Stat label="Legs" value={`${legs.length} · 1 signature`} />
         </div>
       </Frame>
     ),
