@@ -8,5 +8,4 @@ out/
 *.tsbuildinfo
 *.json.key
 .DS_Store
-video/work/
-video/public/demo/
+video/
