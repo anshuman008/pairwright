@@ -9,8 +9,6 @@ Other venues fill multi-leg trades one leg at a time, so a trader can end up wit
 
 **Live app:** [app.pairwright.xyz](https://app.pairwright.xyz) · [pairwright.xyz](https://www.pairwright.xyz)
 
-[Watch the product walkthrough](docs/pairwright-demo.mp4)
-
 ![Carry scanner](docs/screens/carry-scanner-1440.png)
 
 ## What it does
