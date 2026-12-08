@@ -2,6 +2,7 @@
 import { useCarryPositions } from "@/hooks/use-carry";
 import { useReconcileHedges } from "@/hooks/use-held-hedge";
 import { Icon } from "./icon";
+import { ShareTrade } from "./share-trade";
 import {
   createContext,
   useContext,
@@ -96,6 +97,8 @@ export type Intent = {
   authority: string;
   legs: ResolvedLeg[];
   pair?: PairRecord;
+  /** USDC moved from the wallet into Phoenix ahead of the legs, in the same transaction. */
+  depositUsd?: number;
 };
 type Pending = { signature: string; symbols: string[] };
 const pendingEvent = "pairwright:pending-changed";
@@ -237,8 +240,11 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
     0,
   );
   const fees = legs.reduce((s, l) => s + l.feeUsd, 0);
-  if (!closing && account && margin + fees > openingBudget(account.withdrawableUsd))
-    issue = "Margin and fees exceed the opening budget after reserving 10% of free collateral.";
+  const deposit = closing ? 0 : (intent?.depositUsd ?? 0);
+  if (!closing && account && margin + fees > openingBudget(account.withdrawableUsd + deposit))
+    issue = deposit
+      ? "Margin and fees exceed the opening budget even with the deposit. Return to the ticket for a new size."
+      : "Margin and fees exceed the opening budget after reserving 10% of free collateral.";
   const submit = async () => {
     if (!intent || issue || latch.current || !account || state.stage !== "idle")
       return;
@@ -250,6 +256,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
           intent.legs.map(({ symbol, side, usd }) => ({ symbol, side, usd })),
           undefined,
           intent.legs,
+          deposit,
         );
       refresh();
     } finally {
@@ -287,7 +294,9 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       closing ? "Pair closed" : "Pair opened",
       closing
         ? "Both sides settled together."
-        : "All legs filled in one transaction.",
+        : deposit
+          ? `Deposited ${usd(deposit)} USDC and filled all legs in one transaction.`
+          : "All legs filled in one transaction.",
     ],
   };
   let title = `${verb} ${pairName(legs)}?`;
@@ -347,6 +356,18 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
             <AtomicJoin legs={legs} close={closing} stage={state.stage} />
             {state.stage === "idle" ? (
               <>
+                {deposit > 0 && (
+                  <div className="reviewleg">
+                    <div className="between">
+                      <strong>Deposit to Phoenix</strong>
+                      <span>{usd(deposit)} USDC</span>
+                    </div>
+                    <p className="accountnote">
+                      Moves USDC from your wallet into your Phoenix account as margin, first in this
+                      transaction. If any leg can’t fill, the deposit is reverted too.
+                    </p>
+                  </div>
+                )}
                 {legs.map((l) => (
                   <div key={l.symbol} className="reviewleg">
                     <div className="between">
@@ -424,6 +445,9 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
                   >
                     View on Solscan <Icon name="external" />
                   </a>
+                )}
+                {state.stage === "confirmed" && !closing && (
+                  <ShareTrade legs={state.legs ?? legs} signature={state.signature} />
                 )}
                 {state.stage === "confirmed" && (
                   <Link className="cta" href="/positions" onClick={dismiss}>

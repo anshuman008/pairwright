@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
 import { Icon } from "./icon";
+import { PhoenixFundsActions } from "./phoenix-funds";
 import { TicketEstimate } from "./ticket-estimate";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useFunding, useMarkets, usePairs, usePriceHistory } from "@/hooks/use-phoenix";
-import { openingBudget, MAX_LEGS, type ResolvedLeg, type Side } from "@/lib/phoenix/pair";
+import { depositNeeded, MAX_LEGS, type ResolvedLeg, type Side } from "@/lib/phoenix/pair";
+import { useWalletUsdc } from "@/hooks/use-wallet-usdc";
 import {
   accountIssue,
   afterHours,
@@ -27,7 +29,6 @@ import {
   betaNeutral,
   decodeLegs,
   dollarNeutral,
-  encodeLegs,
   hedgeBeta,
   hedgeRatio,
   observations,
@@ -61,14 +62,6 @@ function saveDraft(next: DraftLeg[]) {
 }
 /** Beta outside this range is more likely a data artifact than a hedge ratio worth trading. */
 const BETA_RANGE = [0.2, 5] as const;
-function postOnX(legs: DraftLeg[]) {
-  const names = (side: "long" | "short") =>
-    group(legs, side).map((l) => "$" + l.symbol).join(" + ");
-  const text = `Long ${names("long")} / Short ${names("short")}, every leg in one Solana transaction on Pairwright`;
-  // X has to fetch the preview card, so the link always points at the public app.
-  const url = `https://app.pairwright.xyz/?legs=${encodeLegs(legs)}`;
-  return `https://x.com/intent/post?${new URLSearchParams({ text, url })}`;
-}
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.01 * Math.max(1, b);
 function subscribeDraft(notify: () => void) {
   window.addEventListener(draftEvent, notify);
@@ -97,21 +90,13 @@ export function Trade() {
     saveDraft(shared);
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
-  const [copied, setCopied] = useState<"" | "copied" | "failed">("");
-  const share = () => {
-    const url = `${window.location.origin}/?legs=${encodeLegs(legs)}`;
-    navigator.clipboard.writeText(url).then(
-      () => setCopied("copied"),
-      () => setCopied("failed"),
-    );
-    setTimeout(() => setCopied(""), 2000);
-  };
   const setAmount = (index: number, amount: string) => {
     update(legs.map((leg, i) => i === index ? { ...leg, amount } : leg));
   };
   const catalog = useMarkets();
   const user = usePhoenixAccount();
   const { authority, account, refresh } = user;
+  const wallet = useWalletUsdc(authority);
   const pairs = usePairs(authority);
   const blocked = occupied(account, pairs);
   const { setVisible } = useWalletModal();
@@ -205,8 +190,14 @@ export function Trade() {
     ? `/carry?spot=${encodeURIComponent(longLeg.symbol)}&hedge=${encodeURIComponent(shortLeg.symbol)}&usd=${encodeURIComponent(longLeg.amount)}`
     : null;
   let issue = accountIssue(user);
-  if (!issue && account && margin + fees > openingBudget(account.withdrawableUsd))
-    issue = `This pair needs about ${usd(margin + fees)} including opening fees. Your opening budget is ${usd(openingBudget(account.withdrawableUsd))} after reserving 10% of free collateral. Reduce size by editing the legs, or add collateral on Phoenix.`;
+  // Short on Phoenix collateral: top it up from the wallet in the same transaction.
+  const deposit = account && complete ? depositNeeded(margin + fees, account.withdrawableUsd) : 0;
+  if (!issue && deposit > 0) {
+    if (wallet.balance == null)
+      issue = wallet.error ? "Couldn’t read your wallet’s USDC balance. Try again." : "Checking your wallet’s USDC…";
+    else if (wallet.balance < deposit)
+      issue = `This pair needs about ${usd(margin + fees)} of margin and fees. Phoenix has ${usd(account!.withdrawableUsd)} free, so it needs a ${usd(deposit)} USDC deposit, and your wallet has ${usd(wallet.balance)}. Add USDC to your wallet or reduce the size.`;
+  }
   const pick = (side: Side, symbol: string) => {
     if (!picker) return;
     update(
@@ -368,7 +359,15 @@ export function Trade() {
           )}
           <dl className="ticket-collateral">
             <Row label="Free collateral">{usd(account?.withdrawableUsd)}</Row>
+            {deposit > 0 && <Row label="Deposit from wallet">{usd(deposit)} USDC</Row>}
           </dl>
+          {account && account.state !== "uninitialized" && <PhoenixFundsActions />}
+          {deposit > 0 && !issue && (
+            <p className="accountnote">
+              Phoenix needs more margin for this size. {usd(deposit)} USDC moves from your wallet into
+              Phoenix first, in the same transaction as the legs. You still sign once.
+            </p>
+          )}
           {catalog.error && (
             <p className="notice">
               Phoenix market catalog unavailable.{" "}
@@ -379,16 +378,9 @@ export function Trade() {
           {legBlocker && <p className="accountnote" role="status">{legBlocker}</p>}
           {account?.state === "uninitialized" ? (
             <>
-              <a
-                className="cta"
-                href="https://phoenix.trade"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Activate on Phoenix <Icon name="external" />
-              </a>
+              <PhoenixFundsActions className="funds-create" />
               <button className="secondary" onClick={refresh}>
-                Check activation
+                Check account again
               </button>
             </>
           ) : user.error && authority ? (
@@ -402,20 +394,12 @@ export function Trade() {
               onClick={() => {
                 if (!authority) setVisible(true);
                 else if (!issue && complete)
-                  review({ authority, legs: resolved });
+                  review({ authority, legs: resolved, depositUsd: deposit });
               }}
             >
               {authority ? "Review pair" : "Connect wallet"} <Icon name="next" />
             </button>
           )}
-          <div className="share-row">
-            <button className="share" onClick={share} aria-label="Copy a link that opens this pair">
-              {copied === "copied" ? <><Icon name="check" /> Link copied</> : copied === "failed" ? "Copy failed" : "Copy link"}
-            </button>
-            <a className="share" href={postOnX(legs)} target="_blank" rel="noreferrer" aria-label="Post this pair on X">
-              Post on X <Icon name="external" />
-            </a>
-          </div>
         </aside>
         <Ideas
           markets={catalog.bySymbol}

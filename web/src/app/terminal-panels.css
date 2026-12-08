@@ -211,36 +211,48 @@
 .carry-position-logos > * { width: 24px; height: 24px; border-radius: 50%; }
 .carry-position-logos > :last-child { margin-left: -7px; border: 2px solid var(--panel); }
 
-/* Pair sizing and share link */
-.ticket .share-row {
+/* Share an opened pair (confirmation dialog) */
+.share-trade {
   display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--inset);
+  font-size: 13px;
+  color: var(--muted);
 }
-.ticket .share {
+.share-row {
+  display: flex;
+  gap: 8px;
+}
+.share {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
-  padding: 0 9px;
+  height: 28px;
+  padding: 0 10px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--text);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
-}
-a.share {
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
 }
-.ticket .share:hover {
-  color: var(--text);
+.share:hover {
+  border-color: var(--brand-edge);
+  background: var(--brand-tint);
 }
-.ticket .share svg {
+.share svg {
   width: 13px;
   height: 13px;
 }
+/* Pair sizing */
 .ticket .sizing {
   padding: 10px 0 4px;
 }
@@ -256,4 +268,80 @@ a.share {
   font-size: 11.5px;
   line-height: 1.45;
   color: var(--muted);
+}
+
+/* Phoenix account: create, deposit, withdraw */
+.funds-actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.funds-create {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0;
+}
+.fund {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--inset);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.funds-actions .fund {
+  flex: 1;
+}
+.fund:hover:not(:disabled) {
+  border-color: var(--brand-edge);
+  background: var(--brand-tint);
+}
+.fund:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.funds-amount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 10px;
+  padding: 0 8px 0 12px;
+  height: 46px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 10px;
+  background: var(--inset);
+}
+.funds-amount input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: 500 20px var(--figure-font);
+}
+.funds-amount small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.funds-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  cursor: pointer;
+}
+.funds-check input {
+  margin-top: 2px;
+  accent-color: #6ee7b7;
 }
