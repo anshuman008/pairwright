@@ -1,9 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="tile" x2=".85" y2="1" gradientUnits="objectBoundingBox">
-      <stop stop-color="#e4d7ff"/><stop offset="1" stop-color="#a384e9"/>
+    <linearGradient id="pw-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171A1D"/>
+      <stop offset="52%" stop-color="#0B0C0E"/>
+      <stop offset="100%" stop-color="#050608"/>
+    </linearGradient>
+    <radialGradient id="pw-mist" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(52 10) rotate(135) scale(46)">
+      <stop offset="0%" stop-color="#D8E2DA" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#91A59A" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#050608" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pw-blade-a" x1="16" y1="15" x2="34" y2="43" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#D4D8D6"/>
+    </linearGradient>
+    <linearGradient id="pw-blade-b" x1="30" y1="21" x2="48" y2="49" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B8C2BC"/>
+      <stop offset="100%" stop-color="#71777A"/>
     </linearGradient>
   </defs>
-  <rect x=".5" y=".5" width="35" height="35" rx="10" fill="url(#tile)" stroke="#e7defa" stroke-opacity=".7"/>
-  <path fill="#221833" d="M6 22 15.2 9.5h6.6L12.6 22zm8 4 9.2-12.5h6.6L20.6 26z"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#pw-bg)"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#pw-mist)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5"/>
+  <!-- Long leg blade (upper-left) -->
+  <path d="M25.5 16H36.5L24.5 41H13.5L25.5 16Z" fill="url(#pw-blade-a)"/>
+  <!-- Short/hedge leg blade (lower-right) -->
+  <path d="M39.5 23H50.5L38.5 48H27.5L39.5 23Z" fill="url(#pw-blade-b)"/>
+  <!-- Atomic settlement lock dot -->
+  <circle cx="32" cy="32" r="2.7" fill="#6EE7B7"/>
 </svg>
