@@ -374,14 +374,35 @@ function computeCarryMetrics(market: CarryMarket, sizeUsd: number): ComputedCarr
   };
 }
 
-function PairwrightMark({ className = 'w-5 h-5' }: { className?: string }) {
+function PairwrightMark({ className = 'w-6 h-6' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M19.8 6.8A9.2 9.2 0 1 0 21.6 19.4A7.1 7.1 0 1 1 19.8 6.8Z"
-        fill="#F4F4F5"
-      />
-      <circle cx="18.2" cy="13.8" r="2.1" fill="#F4F4F5" opacity="0.92" />
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="pwm-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#171A1D" />
+          <stop offset="52%" stopColor="#0B0C0E" />
+          <stop offset="100%" stopColor="#050608" />
+        </linearGradient>
+        <radialGradient id="pwm-mist" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(52 10) rotate(135) scale(46)">
+          <stop offset="0%" stopColor="#D8E2DA" stopOpacity="0.28" />
+          <stop offset="55%" stopColor="#91A59A" stopOpacity="0.08" />
+          <stop offset="100%" stopColor="#050608" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="pwm-a" x1="16" y1="15" x2="34" y2="43" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#D4D8D6" />
+        </linearGradient>
+        <linearGradient id="pwm-b" x1="30" y1="21" x2="48" y2="49" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#B8C2BC" />
+          <stop offset="100%" stopColor="#71777A" />
+        </linearGradient>
+      </defs>
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#pwm-bg)" />
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#pwm-mist)" />
+      <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="#FFFFFF" strokeOpacity="0.16" strokeWidth="1.5" />
+      <path d="M25.5 16H36.5L24.5 41H13.5L25.5 16Z" fill="url(#pwm-a)" />
+      <path d="M39.5 23H50.5L38.5 48H27.5L39.5 23Z" fill="url(#pwm-b)" />
+      <circle cx="32" cy="32" r="2.7" fill="#6EE7B7" />
     </svg>
   );
 }
