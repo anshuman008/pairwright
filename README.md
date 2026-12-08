@@ -9,7 +9,7 @@ Other venues fill multi-leg trades one leg at a time, so a trader can end up wit
 
 **Live app:** [app.pairwright.xyz](https://app.pairwright.xyz) · [pairwright.xyz](https://www.pairwright.xyz)
 
-![Carry scanner](docs/screens/carry-scanner-1440.png)
+![Pair terminal: NVDA / AMD with the ratio chart, ±2σ bands and order ticket](docs/screens/terminal.webp)
 
 ## What it does
 
@@ -26,6 +26,15 @@ Other venues fill multi-leg trades one leg at a time, so a trader can end up wit
 ### Why Hedge Health matters
 
 The spot side of a carry sits in the wallet, and Phoenix only sees the short. When the price rises, the spot gains in the wallet while the short loses margin on Phoenix. A position can be fully hedged in dollar terms and still be liquidated. Pairwright shows the liquidation distance before opening: it warns below 30% and blocks below 15%. It then keeps monitoring the open position.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Carry scanner ranking markets by net APR at the trader's size](docs/screens/carry-scanner.webp) | ![Pair and basket ideas](docs/screens/trade-ideas.webp) |
+| **Carry scanner:** markets ranked by net APR at your size, after round-trip costs. | **Ideas:** ready-made pairs and baskets, loaded into the ticket in one click. |
+| ![Hedge Health on a live JitoSOL hedge](docs/screens/hedge-health.webp) | ![Positions with an open TLT / SPY pair](docs/screens/positions.webp) |
+| **Hedge Health:** drift, liquidation distance and margin on a live JitoSOL hedge. | **Positions:** an open TLT / SPY pair with per-leg entry and mark PnL. |
 
 ## How a trade executes
 
