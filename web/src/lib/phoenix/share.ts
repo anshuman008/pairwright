@@ -24,6 +24,36 @@ export function postOnXUrl(legs: StatLeg[], tx?: string | null) {
   return `https://x.com/intent/post?${new URLSearchParams({ text, url: shareUrl(legs, tx) })}`;
 }
 
+// ---------- cash-and-carry: /carry?asset=jitosol&usd=10&short=0.16&tx=<signature> ----------
+
+export interface CarryShare {
+  /** Carry asset id: jitosol, spyx, scan-<perp> or rv-<spot>-<hedge>. */
+  asset: string;
+  /** Spot purchase in USDC; omitted when hedging a held spot. */
+  usd?: number;
+  /** Short size in perp units. */
+  short?: number;
+}
+
+const ASSET_ID = /^[a-z]+(-[A-Za-z0-9]+)*$|^rv-[A-Za-z0-9]+-[A-Za-z0-9]+$/;
+
+export function carryShareQuery(c: CarryShare, tx?: string | null) {
+  const q = new URLSearchParams({ asset: ASSET_ID.test(c.asset) ? c.asset : "jitosol" });
+  if (c.usd && c.usd > 0) q.set("usd", String(+c.usd.toFixed(2)));
+  if (c.short && c.short > 0) q.set("short", String(+c.short.toFixed(6)));
+  if (isSignature(tx)) q.set("tx", tx);
+  return q.toString();
+}
+
+export const carryShareUrl = (c: CarryShare, tx?: string | null) => `${APP_URL}/carry?${carryShareQuery(c, tx)}`;
+
+export function postCarryOnXUrl(c: CarryShare & { label: string; perp: string; held?: boolean }, tx?: string | null) {
+  const text = c.held
+    ? `Hedged my $${c.label} on @pairwright: a ${c.perp} short on Phoenix, so I keep the yield without the price risk.`
+    : `Opened a $${c.label} carry on @pairwright: spot in my wallet, ${c.perp} short on Phoenix, both legs in one Solana transaction.`;
+  return `https://x.com/intent/post?${new URLSearchParams({ text, url: carryShareUrl(c, tx) })}`;
+}
+
 /**
  * True when `signature` is a successful, confirmed mainnet transaction that
  * touched the Phoenix program. Server-only: uses SOLANA_RPC_URL.
