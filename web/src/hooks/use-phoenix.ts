@@ -11,6 +11,7 @@ import {
   buildTx,
   confirm,
   DEFAULT_SLIPPAGE,
+  depositIxs,
   resolveLegs,
   simulate,
   type CloseLeg,
@@ -18,6 +19,7 @@ import {
   type ResolvedLeg,
 } from "@/lib/phoenix/pair";
 import { phoenixLookupTables } from "@/lib/phoenix/carry";
+import type { TransactionInstruction } from "@solana/web3.js";
 import { addPair, basketRatio, listPairs, markPairClosed, type PairRecord } from "@/lib/pairs-store";
 
 // ---------- markets ----------
@@ -177,13 +179,19 @@ export function usePairTrade() {
 
   /** Simulate-then-send a set of leg instructions as one transaction. */
   const execute = useCallback(
-    async (legIxs: Awaited<ReturnType<typeof buildOpenIxs>>, legs?: ResolvedLeg[]) => {
+    async (
+      legIxs: Awaited<ReturnType<typeof buildOpenIxs>>,
+      legs?: ResolvedLeg[],
+      /** Instructions placed ahead of the legs, e.g. a wallet → Phoenix deposit. */
+      pre: TransactionInstruction[] = [],
+    ) => {
       if (!publicKey) throw new Error("Connect a wallet first");
       const { tx, lastValidBlockHeight } = await buildTx(connection, publicKey, legIxs, {
         lookupTables: await phoenixLookupTables(connection),
+        pre,
       });
       setState({ stage: "simulating", legs });
-      const sim = await simulate(connection, tx);
+      const sim = await simulate(connection, tx, pre.length);
       if (!sim.ok) {
         setState({ stage: "failed", error: sim.reason, failedLeg: sim.failedLeg, legs });
         return null;
@@ -203,6 +211,8 @@ export function usePairTrade() {
       slippage = DEFAULT_SLIPPAGE,
       /** Legs exactly as shown in review; when given, these sizes and limits are signed. */
       reviewed?: ResolvedLeg[],
+      /** USDC moved from the wallet into Phoenix in the same transaction, before the legs. */
+      depositUsd = 0,
     ): Promise<PairRecord | null> => {
       if (!publicKey) throw new Error("Connect a wallet first");
       const authority = publicKey.toBase58();
@@ -218,7 +228,8 @@ export function usePairTrade() {
           return null;
         }
         const legs = reviewed ?? resolveLegs(inputs, await getMarks(inputs.map((l) => l.symbol)), bySymbol, slippage);
-        const signature = await execute(await buildOpenIxs(authority, legs), legs);
+        const deposit = depositUsd > 0 ? await depositIxs(authority, BigInt(Math.round(depositUsd * 1e6))) : [];
+        const signature = await execute(await buildOpenIxs(authority, legs), legs, deposit);
         if (!signature) return null;
 
         // Record real fill prices (falls back to mark if indexer is slow).

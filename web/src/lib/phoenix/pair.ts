@@ -24,7 +24,19 @@ export function openingBudget(freeCollateral: number) {
   return freeCollateral * 0.9;
 }
 
+/**
+ * USDC to move from the wallet into Phoenix so `needUsd` (margin + fees) fits
+ * the opening budget: the shortfall plus 10% headroom, in whole dollars.
+ * 0 when the free collateral already covers it.
+ */
+export function depositNeeded(needUsd: number, freeCollateral: number) {
+  const short = needUsd / 0.9 - freeCollateral;
+  return short > 0 ? Math.max(1, Math.ceil(short * 1.1)) : 0;
+}
+
 const COMPUTE_UNITS_PER_LEG = 300_000;
+/** Headroom for a wallet → Phoenix USDC deposit (token account checks, Ember wrap, deposit). */
+const DEPOSIT_COMPUTE_UNITS = 150_000;
 export const PRIORITY_MICRO_LAMPORTS = 50_000;
 export const estimatedPerpFeeLamports = 5000 + Math.ceil(COMPUTE_UNITS_PER_LEG * PRIORITY_MICRO_LAMPORTS / 1e6);
 /** Instructions placed before the legs (CU limit + CU price). */
@@ -145,6 +157,16 @@ export async function depositIxs(authority: string, amount: bigint): Promise<Tra
   return instructions.map((ix) => toWeb3(ix as unknown as KitInstruction));
 }
 
+/**
+ * Withdraw `amount` raw USDC from the Phoenix cross account back to the wallet:
+ * Phoenix withdraw, unwrap via Ember, and create the wallet's USDC account if needed.
+ */
+export async function withdrawIxs(authority: string, amount: bigint): Promise<TransactionInstruction[]> {
+  const client = await phoenix();
+  const { instructions } = await client.ixs.buildWithdrawIxs({ authority: authority as never, amount });
+  return instructions.map((ix) => toWeb3(ix as unknown as KitInstruction));
+}
+
 /** One market order per leg; all must fully fill or the tx reverts. */
 export async function buildOpenIxs(authority: string, legs: ResolvedLeg[]) {
   return Promise.all(
@@ -175,15 +197,24 @@ export async function buildTx(
   connection: Connection,
   payer: PublicKey,
   legIxs: TransactionInstruction[],
-  opts: { lookupTables?: AddressLookupTableAccount[]; computeUnits?: number } = {},
+  opts: {
+    lookupTables?: AddressLookupTableAccount[];
+    computeUnits?: number;
+    /** Instructions placed before the legs, e.g. a wallet → Phoenix USDC deposit. */
+    pre?: TransactionInstruction[];
+  } = {},
 ): Promise<{ tx: VersionedTransaction; lastValidBlockHeight: number }> {
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+  const pre = opts.pre ?? [];
   const message = new TransactionMessage({
     payerKey: payer,
     recentBlockhash: blockhash,
     instructions: [
-      ComputeBudgetProgram.setComputeUnitLimit({ units: opts.computeUnits ?? COMPUTE_UNITS_PER_LEG * legIxs.length }),
+      ComputeBudgetProgram.setComputeUnitLimit({
+        units: opts.computeUnits ?? COMPUTE_UNITS_PER_LEG * legIxs.length + (pre.length ? DEPOSIT_COMPUTE_UNITS : 0),
+      }),
       ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY_MICRO_LAMPORTS }),
+      ...pre,
       ...legIxs,
     ],
   }).compileToV0Message(opts.lookupTables);
@@ -211,6 +242,9 @@ export interface SimResult {
 /** Human-readable reason from Phoenix program logs. */
 export function explainFailure(logs: string[]): string {
   const text = logs.join("\n");
+  const withdrawable = text.match(/insufficient withdrawable collateral: requested (\d+) quote lots, available (\d+)/i);
+  if (withdrawable)
+    return `Phoenix lets you withdraw up to $${(Number(withdrawable[2]) / 1e6).toFixed(2)} right now. The rest backs your open positions.`;
   if (text.includes("OrderIocMinimumNotMet"))
     return "Not enough liquidity inside the price limit. Nothing was executed: all legs were reverted together.";
   if (text.includes("MarginInsufficient")) {
@@ -226,21 +260,26 @@ export function explainFailure(logs: string[]): string {
       : "Not enough collateral on Phoenix for this size. Nothing was executed.";
   }
   if (/ReduceOnly|reduce only/i.test(text)) return "Reduce-only order would increase the position.";
+  if (/insufficient funds/i.test(text)) return "Not enough USDC in the wallet for the deposit. Nothing was executed.";
   const programErr = logs.findLast((l) => l.includes("Program log:"));
   return programErr?.replace("Program log: ", "") ?? "Transaction simulation failed.";
 }
 
-export async function simulate(connection: Connection, tx: VersionedTransaction): Promise<SimResult> {
+/** `before`: instructions placed ahead of the legs (e.g. a deposit), so failures map to the right leg. */
+export async function simulate(connection: Connection, tx: VersionedTransaction, before = 0): Promise<SimResult> {
   const sim = await connection.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true });
   const logs = sim.value.logs ?? [];
   if (!sim.value.err) return { ok: true, unitsConsumed: sim.value.unitsConsumed, logs };
   const err = sim.value.err as { InstructionError?: [number, unknown] } | string;
   const ixIndex = typeof err === "object" && err.InstructionError ? err.InstructionError[0] : undefined;
+  const inDeposit = ixIndex !== undefined && ixIndex >= LEG_IX_OFFSET && ixIndex < LEG_IX_OFFSET + before;
   return {
     ok: false,
     unitsConsumed: sim.value.unitsConsumed,
-    failedLeg: ixIndex !== undefined && ixIndex >= LEG_IX_OFFSET ? ixIndex - LEG_IX_OFFSET : undefined,
-    reason: explainFailure(logs),
+    failedLeg: ixIndex !== undefined && ixIndex >= LEG_IX_OFFSET + before ? ixIndex - LEG_IX_OFFSET - before : undefined,
+    reason: inDeposit
+      ? "The USDC deposit into Phoenix failed, usually because the wallet holds less USDC than the deposit. Nothing was executed."
+      : explainFailure(logs),
     logs,
   };
 }
