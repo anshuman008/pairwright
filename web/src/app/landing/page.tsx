@@ -15,10 +15,10 @@ export const metadata: Metadata = {
     url: canonical,
     images: [
       {
-        url: canonical + "/brand/pairwright-social.png",
-        width: 1500,
-        height: 500,
-        alt: "Pairwright · Pair trades and hedges on Solana",
+        url: canonical + "/api/og/pair",
+        width: 1200,
+        height: 630,
+        alt: "Pairwright · Hedged trades on Solana",
       },
     ],
   },
