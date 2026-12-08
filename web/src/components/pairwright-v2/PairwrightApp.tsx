@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
 import { LandingPairChart } from './LandingPairChart';
 import './pairwright-v2.css';
 
@@ -60,22 +59,6 @@ interface ShareablePresetCard {
   legs: { ticker: string; side: Side }[];
 }
 
-interface ExecutionLeg {
-  venue: string;
-  ticker: string;
-  side: string;
-  detail: string;
-}
-
-interface ExecutionRecord {
-  pair: string;
-  slot: number;
-  cu: string;
-  bytes: string;
-  sig: string;
-  legs: ExecutionLeg[];
-}
-
 interface PairPresetData {
   id: 'NVDA / AMD' | 'SOL / ETH' | 'JTO / PYTH';
   longTicker: string;
@@ -90,6 +73,7 @@ interface PairPresetData {
 
 const EASE_INST = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const INITIAL_SLOT = 314892401;
+const TERMINAL_ORIGIN = 'https://app.pairwright.xyz';
 
 const CARRY_MARKETS_DATA: CarryMarket[] = [
   {
@@ -205,8 +189,8 @@ const SHAREABLE_PRESET_CARDS: ShareablePresetCard[] = [
     notional: 10000,
     leverage: 2,
     tag: '2-Leg Phoenix Perps',
-    shareUrl: 'https://app.pairwright.xyz/?legs=NVDA:long,AMD:short',
-    terminalHref: '/?legs=NVDA:long,AMD:short',
+    shareUrl: `${TERMINAL_ORIGIN}/?legs=NVDA:long,AMD:short`,
+    terminalHref: `${TERMINAL_ORIGIN}/?legs=NVDA:long,AMD:short`,
     legs: [
       { ticker: 'NVDA-PERP', side: 'LONG' },
       { ticker: 'AMD-PERP', side: 'SHORT' },
@@ -221,8 +205,8 @@ const SHAREABLE_PRESET_CARDS: ShareablePresetCard[] = [
     notional: 25000,
     leverage: 1,
     tag: '1.6d Breakeven',
-    shareUrl: 'https://app.pairwright.xyz/carry',
-    terminalHref: '/carry',
+    shareUrl: `${TERMINAL_ORIGIN}/carry`,
+    terminalHref: `${TERMINAL_ORIGIN}/carry`,
     legs: [
       { ticker: 'SOL', side: 'LONG' },
       { ticker: 'SOL-PERP', side: 'SHORT' },
@@ -237,8 +221,8 @@ const SHAREABLE_PRESET_CARDS: ShareablePresetCard[] = [
     notional: 20000,
     leverage: 2,
     tag: '4-Leg Versioned Tx',
-    shareUrl: 'https://app.pairwright.xyz/?legs=SOL:long,JTO:long,ETH:short,PYTH:short',
-    terminalHref: '/?legs=SOL:long,JTO:long,ETH:short,PYTH:short',
+    shareUrl: `${TERMINAL_ORIGIN}/?legs=SOL:long,JTO:long,ETH:short,PYTH:short`,
+    terminalHref: `${TERMINAL_ORIGIN}/?legs=SOL:long,JTO:long,ETH:short,PYTH:short`,
     legs: [
       { ticker: 'SOL-PERP', side: 'LONG' },
       { ticker: 'JTO-PERP', side: 'LONG' },
@@ -315,18 +299,6 @@ const ATOMIC_ENGINE_STEPS = [
   },
 ];
 
-const SAMPLE_PROOF_TX: ExecutionRecord = {
-  pair: 'SOL Cash & Carry',
-  slot: 314871044,
-  cu: '384,120',
-  bytes: '964',
-  sig: '3xP2wK8mV4nR9tL1qJ6hG5dF2sA8zC4vBn',
-  legs: [
-    { venue: 'Jupiter Spot', ticker: 'SOL', side: 'LONG', detail: '+68.26 SOL @ $183.10' },
-    { venue: 'Phoenix Perp', ticker: 'SOL-PERP', side: 'SHORT', detail: '-68.26 SOL @ $183.25' },
-  ],
-};
-
 function formatSlot(slot: number) {
   return `#${Number(slot).toLocaleString('en-US')}`;
 }
@@ -336,10 +308,6 @@ function formatUsd(val: number) {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   })}`;
-}
-
-function shortSig(sig: string) {
-  return `${sig.slice(0, 6)}…${sig.slice(-4)}`;
 }
 
 async function copyToClipboard(text: string) {
@@ -1304,103 +1272,11 @@ function LandingAtomicEngineShowcase() {
   );
 }
 
-function MainnetProofModal({
-  tx,
-  onClose,
-  onOpenTerminal,
-}: {
-  tx: ExecutionRecord | null;
-  onClose: () => void;
-  onOpenTerminal: () => void;
-}) {
-  if (!tx) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-lg rounded-2xl pw-card-surface border border-white/[0.14] p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between pb-4 border-b border-white/[0.08]">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#63636E]">
-              Single-Slot Mainnet Proof · Solscan Trace
-            </p>
-            <h3 className="text-[17px] font-medium tracking-[-0.02em] text-[#F4F4F5] mt-1">
-              {tx.pair}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.1] text-[#A1A1AA] hover:text-[#F4F4F5] flex items-center justify-center text-xs cursor-pointer"
-            aria-label="Close proof modal"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="mt-4 space-y-2.5 font-mono text-[11.5px] pw-tabular">
-          <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg pw-well-surface border border-white/[0.08]">
-            <span className="text-[#63636E]">Signature</span>
-            <span className="text-[#F4F4F5]">{shortSig(tx.sig)}</span>
-          </div>
-          <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg pw-well-surface border border-white/[0.08]">
-            <span className="text-[#63636E]">Confirmed Slot</span>
-            <span className="text-[#6EE7B7]">{formatSlot(tx.slot)} · Finalized</span>
-          </div>
-
-          <div className="pt-1 space-y-2">
-            {tx.legs.map((leg, i) => (
-              <div
-                key={i}
-                className="px-3.5 py-2.5 rounded-lg pw-well-surface border border-white/[0.08] flex items-center justify-between gap-2"
-              >
-                <div>
-                  <div className="text-[#F4F4F5]">
-                    Ix 0{i + 1} · {leg.venue} ({leg.ticker})
-                  </div>
-                  <div className="text-[10.5px] text-[#63636E] mt-0.5">{leg.detail}</div>
-                </div>
-                <span className="px-2 py-0.5 rounded bg-[#4ADE80]/10 border border-[#4ADE80]/30 text-[#6EE7B7] text-[10px]">
-                  100% FILLED
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A1A1AA]">
-            <span>
-              CU: <strong className="text-[#F4F4F5] font-normal">{tx.cu}</strong> · Size:{' '}
-              <strong className="text-[#F4F4F5] font-normal">{tx.bytes} B</strong> · 0 Leg Risk
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenTerminal();
-              }}
-              className="text-[#F4F4F5] hover:underline cursor-pointer"
-            >
-              Open Terminal ↗
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function PairwrightApp() {
-  const router = useRouter();
   const [slot, setSlot] = useState(INITIAL_SLOT);
   const [latencyMs, setLatencyMs] = useState(18);
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; detail: string } | null>(null);
-  const [proofModalTx, setProofModalTx] = useState<ExecutionRecord | null>(null);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -1408,14 +1284,6 @@ export default function PairwrightApp() {
       setLatencyMs(16 + Math.floor(Math.random() * 6));
     }, 520);
     return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setProofModalTx(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const showToast = useCallback((message: string, detail = '') => {
@@ -1433,12 +1301,12 @@ export default function PairwrightApp() {
     [showToast]
   );
 
-  const goTo = useCallback(
-    (href: string) => {
-      router.push(href);
-    },
-    [router]
-  );
+  const goToTerminal = useCallback((urlOrPath: string) => {
+    const target = urlOrPath.startsWith('http')
+      ? urlOrPath
+      : `${TERMINAL_ORIGIN}${urlOrPath === '/' ? '' : urlOrPath}`;
+    window.location.assign(target);
+  }, []);
 
   const heroNodes = [
     {
@@ -1447,7 +1315,7 @@ export default function PairwrightApp() {
       title: 'NVDA / AMD',
       metric: 'Z +1.84 · Beta 0.84',
       align: 'left',
-      action: () => goTo('/?legs=NVDA:long,AMD:short'),
+      href: `${TERMINAL_ORIGIN}/?legs=NVDA:long,AMD:short`,
     },
     {
       id: 'sol',
@@ -1455,7 +1323,7 @@ export default function PairwrightApp() {
       title: 'SOL Carry',
       metric: '21.4% Net APR',
       align: 'right',
-      action: () => goTo('/carry'),
+      href: `${TERMINAL_ORIGIN}/carry`,
     },
     {
       id: 'basket',
@@ -1463,7 +1331,7 @@ export default function PairwrightApp() {
       title: '4-Leg Basket',
       metric: '1 Tx · Versioned v0',
       align: 'left',
-      action: () => goTo('/?legs=SOL:long,JTO:long,ETH:short,PYTH:short'),
+      href: `${TERMINAL_ORIGIN}/?legs=SOL:long,JTO:long,ETH:short,PYTH:short`,
     },
     {
       id: 'jup-phx',
@@ -1471,7 +1339,7 @@ export default function PairwrightApp() {
       title: 'Phoenix + Jupiter',
       metric: '0 Leg Risk · Atomic',
       align: 'right',
-      action: () => setProofModalTx(SAMPLE_PROOF_TX),
+      href: TERMINAL_ORIGIN,
     },
   ];
 
@@ -1517,14 +1385,13 @@ export default function PairwrightApp() {
             <div className="hidden sm:block">
               <MainnetHeartbeat slot={slot} latencyMs={latencyMs} compact />
             </div>
-            <button
-              type="button"
-              onClick={() => goTo('/')}
+            <a
+              href={TERMINAL_ORIGIN}
               className="px-4 py-2 rounded-full text-[12.5px] font-medium bg-[#F4F4F5] text-[#040405] hover:bg-white hover:-translate-y-0.5 transition-all cursor-pointer"
               style={{ transitionTimingFunction: EASE_INST }}
             >
               Open Terminal ↗
-            </button>
+            </a>
           </div>
         </div>
       </header>
@@ -1540,12 +1407,11 @@ export default function PairwrightApp() {
             {heroNodes.map((node) => {
               const isHover = hoveredNode === node.id;
               return (
-                <button
+                <a
                   key={node.id}
-                  type="button"
+                  href={node.href}
                   onMouseEnter={() => setHoveredNode(node.id)}
                   onMouseLeave={() => setHoveredNode(null)}
-                  onClick={node.action}
                   className={`absolute ${node.pos} z-20 flex items-center gap-2.5 px-3 py-2 rounded-xl border transition-all cursor-pointer ${
                     isHover
                       ? 'bg-[#0E1014]/95 border-white/[0.24] -translate-y-0.5'
@@ -1564,20 +1430,19 @@ export default function PairwrightApp() {
                       {node.metric}
                     </div>
                   </div>
-                </button>
+                </a>
               );
             })}
           </div>
 
           <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-5 py-16">
-            <button
-              type="button"
-              onClick={() => setProofModalTx(SAMPLE_PROOF_TX)}
+            <a
+              href={TERMINAL_ORIGIN}
               className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0A0B0D]/85 border border-white/[0.1] text-[11.5px] font-mono text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-white/[0.2] transition-colors cursor-pointer mb-7"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80]" />
               <span>Live on Solana Mainnet · app.pairwright.xyz</span>
-            </button>
+            </a>
 
             <h1 className="pw-headline-grad font-normal tracking-[-0.03em] text-4xl sm:text-5xl md:text-[60px] leading-[1.06] max-w-3xl">
               One-signature atomic execution for hedged trades.
@@ -1590,28 +1455,19 @@ export default function PairwrightApp() {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => goTo('/')}
+              <a
+                href={TERMINAL_ORIGIN}
                 className="px-6 py-2.5 rounded-full text-[13px] font-medium bg-[#F4F4F5] text-[#040405] hover:bg-white hover:-translate-y-0.5 transition-all cursor-pointer"
                 style={{ transitionTimingFunction: EASE_INST }}
               >
                 Open Terminal ↗
-              </button>
-              <button
-                type="button"
-                onClick={() => goTo('/replay')}
+              </a>
+              <a
+                href={`${TERMINAL_ORIGIN}/replay`}
                 className="px-5 py-2.5 rounded-full text-[13px] font-normal bg-white/[0.06] border border-white/[0.15] text-[#F4F4F5] hover:bg-white/[0.11] transition-colors cursor-pointer"
               >
                 Try Replay (No Wallet)
-              </button>
-              <button
-                type="button"
-                onClick={() => setProofModalTx(SAMPLE_PROOF_TX)}
-                className="px-5 py-2.5 rounded-full text-[13px] font-normal bg-white/[0.03] border border-white/[0.1] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/[0.08] transition-colors cursor-pointer"
-              >
-                Simulate Atomic Proof
-              </button>
+              </a>
             </div>
           </div>
 
@@ -1625,8 +1481,8 @@ export default function PairwrightApp() {
       </section>
 
       <VolatilityStressTestSandbox />
-      <LandingCarryExplorer onLoadCarryInTerminal={() => goTo('/carry')} />
-      <LandingPairAnalyticsAndPresets onOpenHref={goTo} onCopyLink={handleCopyLink} />
+      <LandingCarryExplorer onLoadCarryInTerminal={() => goToTerminal('/carry')} />
+      <LandingPairAnalyticsAndPresets onOpenHref={goToTerminal} onCopyLink={handleCopyLink} />
       <LandingAtomicEngineShowcase />
 
       <footer className="relative z-10 border-t border-white/[0.08] mt-10 mb-0 pt-0">
@@ -1638,27 +1494,21 @@ export default function PairwrightApp() {
             <span className="font-mono">app.pairwright.xyz</span>
           </div>
           <div className="flex items-center gap-4 font-mono text-[11px]">
-            <button type="button" onClick={() => goTo('/')} className="hover:text-[#F4F4F5] cursor-pointer">
+            <a href={TERMINAL_ORIGIN} className="hover:text-[#F4F4F5]">
               Trade Terminal
-            </button>
-            <button type="button" onClick={() => goTo('/carry')} className="hover:text-[#F4F4F5] cursor-pointer">
+            </a>
+            <a href={`${TERMINAL_ORIGIN}/carry`} className="hover:text-[#F4F4F5]">
               Carry Scanner
-            </button>
-            <button type="button" onClick={() => goTo('/positions')} className="hover:text-[#F4F4F5] cursor-pointer">
+            </a>
+            <a href={`${TERMINAL_ORIGIN}/positions`} className="hover:text-[#F4F4F5]">
               Positions
-            </button>
-            <button type="button" onClick={() => goTo('/replay')} className="hover:text-[#F4F4F5] cursor-pointer">
-              7-Day Replay
-            </button>
+            </a>
+            <a href={`${TERMINAL_ORIGIN}/replay`} className="hover:text-[#F4F4F5]">
+              Replay
+            </a>
           </div>
         </div>
       </footer>
-
-      <MainnetProofModal
-        tx={proofModalTx}
-        onClose={() => setProofModalTx(null)}
-        onOpenTerminal={() => goTo('/')}
-      />
 
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 max-w-sm rounded-xl pw-card-surface border border-white/[0.16] px-4 py-3 shadow-2xl">
