@@ -15,11 +15,12 @@ Other venues fill multi-leg trades one leg at a time, so a trader can end up wit
 
 | Area | What the trader gets |
 |---|---|
-| **Trade** | Two to four perp legs in one transaction. A ratio chart of the legs with its z-score and ±2σ bands, correlation, a funding estimate, lot-rounded sizes and per-leg price limits. The minimum-size shortcut adds 2% headroom, and opening keeps a 10% buffer of free Phoenix collateral. **Beta-neutral sizing** sets the short side to β × the long dollars, with β regressed from 30 days of 4-hour Phoenix mark returns; it is offered only when the sides are at least 0.3 correlated. **Copy link** and **Post on X** share a link such as `/?legs=NVDA:long:500,AMD:short:500` that opens the same ticket. On X, Telegram and Discord the link unfurls into a card with the legs, the 30-day ratio chart, beta, correlation and z-score (`/api/og/pair`). |
+| **Trade** | Two to four perp legs in one transaction. A ratio chart of the legs with its z-score and ±2σ bands, correlation, a funding estimate, lot-rounded sizes and per-leg price limits. The minimum-size shortcut adds 2% headroom, and opening keeps a 10% buffer of free Phoenix collateral. **Deposit in the same transaction:** if free collateral is short, the ticket moves the shortfall plus 10% from the wallet's USDC into Phoenix as the first instruction, so the deposit and every leg still take one signature, and a leg that can't fill reverts the deposit too. **Beta-neutral sizing** sets the short side to β × the long dollars, with β regressed from 30 days of 4-hour Phoenix mark returns; it is offered only when the sides are at least 0.3 correlated. After a pair opens, **Post on X** and **Copy link** share a link such as `/?legs=NVDA:long:500,AMD:short:500&tx=…` that opens the same ticket. On X, Telegram and Discord it unfurls into a card with the legs, the 30-day ratio chart, beta, correlation and z-score (`/api/og/pair`). The card says the pair was opened only when the server confirms the transaction on Solana and finds the Phoenix program in it. |
 | **Carry scanner** | 75 Phoenix markets matched to a Solana spot token: xStocks such as NVDAx and TSLAx, plus crypto. Each pair is price-checked against the Phoenix mark. Rows are ranked by net yield **at the trader's size**, using live Jupiter buy and sell quotes and Phoenix taker fees. Columns show round-trip cost, days to break even and net APR over 7, 30 or 90 days. **Trade** opens the row in the carry ticket. |
 | **Spot with any hedge** | Hold a liquid spot token and short a different perp in one transaction, such as COINx against BTC or AAPLx against SPY. This keeps a relative-value bet, but the long side is spot, so it pays no perp funding. Phoenix equity perp longs paid about 2–12% APR over the last week (MSTR 2.5%, COIN 4.5%, NVDA 11.5%), which this avoids. The pair ticket shows how much funding the long legs pay and links a two-leg pair straight into this ticket. |
 | **Carry presets** | JitoSOL with a SOL short (staking yield plus funding) and SPYx with a SPY short. The ticket can also hedge JitoSOL the wallet already holds. |
 | **Hedge Health** | For each open carry: how far the short has drifted from the wallet's spot, the estimated liquidation price and its distance from the mark, the collateral needed for a 30% buffer, and a warning when funding flips against the short. One transaction re-sizes the hedge. A buy-back is reduce-only, so it can never flip the position. **Rebalance margin** turns wallet-side spot gains into Phoenix margin. In one transaction it sells a solved fraction of the spot, buys back the same fraction of the short (reduce-only) and deposits the USDC, restoring a 35% liquidation buffer while the hedge stays neutral. |
+| **Phoenix account** | No Phoenix account yet? **Create Phoenix account** opens one from Pairwright through Phoenix's builder onboarding: the wallet signs once (about 0.014 SOL of rent), and Phoenix co-signs and submits. The browser calls Phoenix directly, so Phoenix's own access and region checks apply. **Deposit USDC** and **Withdraw** move margin between the wallet and Phoenix, each as its own transaction. These sit in the pair ticket, the carry tickets and Positions. |
 | **Positions** | Pairs and carries opened on this device. Closing a carry sells the spot and buys back the short in one transaction, capping each leg at the recorded and available amounts. |
 | **Replay and alerts** | A seven-day carry replay that needs no wallet. Optional Web Push alerts fire when free margin drops below a threshold. |
 
@@ -30,7 +31,7 @@ The spot side of a carry sits in the wallet, and Phoenix only sees the short. Wh
 ## How a trade executes
 
 1. The app builds every leg client-side. Phoenix orders are immediate-or-cancel market orders with `minBaseUnitsToFill` set to the full size. Carry trades add Jupiter's swap instructions in front.
-2. Everything is compiled into one v0 transaction. A Pairwright address lookup table ([`F9fF…3H1n`](https://solscan.io/account/F9fFDiK7mXCpvUreM3F6rorU7QbhFsrTWpKT26Sk3H1n)) holds the Phoenix and Flight accounts that every trader shares, which keeps transactions well under the 1,232-byte limit. Measured with builder routing: a 4-leg pair is 796 bytes, and carry trades are 973–1,116 bytes. If a Jupiter route is still too large, the app retries with simpler routes.
+2. Everything is compiled into one v0 transaction. A Pairwright address lookup table ([`F9fF…3H1n`](https://solscan.io/account/F9fFDiK7mXCpvUreM3F6rorU7QbhFsrTWpKT26Sk3H1n)) holds the Phoenix and Flight accounts that every trader shares, which keeps transactions well under the 1,232-byte limit. Measured with builder routing: a 4-leg pair is 796 bytes (1,060 with a deposit in front), and carry trades are 973–1,116 bytes. If a Jupiter route is still too large, the app retries with simpler routes.
 3. The transaction is simulated before the wallet is asked to sign. A leg that can't fill reverts the whole transaction (`OrderIocMinimumNotMet`). Insufficient margin is reported with the required and available amounts.
 4. After confirmation, the app records the fill prices from Phoenix and the spot amount actually received, read from the confirmed transaction.
 
@@ -62,7 +63,7 @@ npm ci
 cp .env.example .env.local
 ```
 
-The markets, scanner, funding history, replay and indicative tickets work without a wallet. Execution needs a Solana wallet (Phantom, Solflare or Backpack), SOL for network fees, an active Phoenix trading account and enough margin. Opening a carry also needs USDC in the wallet for the spot purchase.
+The markets, scanner, funding history, replay and indicative tickets work without a wallet. Execution needs a Solana wallet (Phantom, Solflare or Backpack), SOL for network fees, a Phoenix trading account (anyone outside restricted regions can create one at [phoenix.trade](https://phoenix.trade); no invite needed, and a referral code is optional) and enough margin. Opening a carry also needs USDC in the wallet for the spot purchase.
 
 Optional settings:
 
@@ -80,14 +81,16 @@ Optional settings:
 
 ## Verification
 
-From `web`, run `npm run lint` and `npm run build`. With the app running on port 3100, these scripts check the trading paths. Only `carry-live.mts` sends transactions.
+From `web`, run `npm run lint` and `npm run build`. With the app running on port 3100, these scripts check the trading paths. Only `carry-live.mts` and `funds-live.mts` send transactions.
 
 | Script | What it does |
 |---|---|
 | `scripts/carry-sim.mts <address> [usd] [--pay-sol]` | Builds and simulates a carry open for each preset, and builds the matching closes |
 | `scripts/carry-scan.mts [usd] [top]` | Ranks the scanner and prices the top rows with live quotes |
-| `scripts/sim-legs.mts <address> SYM:side:usd …` | Simulates any pair or basket and prints Phoenix's failure logs |
+| `scripts/sim-legs.mts <address> SYM:side:usd … [--deposit usd]` | Simulates any pair or basket, optionally with a wallet → Phoenix deposit in front, and prints the transaction size and Phoenix's failure logs |
+| `scripts/sim-funds.mts <address> deposit\|withdraw <usd>` | Simulates a standalone wallet ↔ Phoenix USDC transfer and prints its size and any Phoenix error |
 | `scripts/carry-live.mts <PERP> <usd ≤ 10>` | **Sends real transactions.** Opens a small carry, reads Hedge Health on the live position, then closes it. Needs `PHOENIX_PRIVATE_KEY` |
+| `scripts/funds-live.mts status\|deposit\|withdraw <usd ≤ 5>\|onboard` | **Sends real transactions.** Moves USDC between the wallet and Phoenix, or creates a Phoenix account for a new throwaway wallet funded with 0.02 SOL and sweeps the leftover SOL back. Needs `PHOENIX_PRIVATE_KEY` |
 
 Prefix each with `APP_ORIGIN=http://localhost:3100 npx tsx`. The simulations only need a public address that has an active Phoenix account.
 
