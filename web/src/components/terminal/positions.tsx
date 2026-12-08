@@ -1,5 +1,6 @@
 "use client";
 import { Icon } from "./icon";
+import { PhoenixFundsActions } from "./phoenix-funds";
 import { useCarryPositions } from "@/hooks/use-carry";
 import { CarryPositions } from "./carry-positions";
 import Link from "next/link";
@@ -79,12 +80,12 @@ export function Positions() {
       {authority && accountIssue(user) && (
         <div className="notice">
           {accountIssue(user)}{" "}
-          {account?.state === "uninitialized" && <PhoenixLink />}{" "}
           <button className="all" onClick={refresh}>
             Check account
           </button>
         </div>
       )}
+      <PhoenixFundsActions className={account?.state === "uninitialized" ? "funds-create" : "funds-actions"} />
       <section className="position-section">
         <div className="between">
           <h2 className="sectiontitle">Open pairs</h2>

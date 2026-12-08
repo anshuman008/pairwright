@@ -4,8 +4,6 @@ import { CarrySpotLogo } from "./carry-spot-logo";
 import { Icon } from "./icon";
 import { TicketEstimate } from "./ticket-estimate";
 import { useEffect, useState, type ReactNode } from "react";
-import { useConnection } from "@solana/wallet-adapter-react";
-import { PublicKey } from "@solana/web3.js";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import type { CarryAsset } from "@/hooks/use-carry";
 import { USDC_MINT, type JupQuote } from "@/lib/jupiter";
@@ -16,7 +14,6 @@ import {
   afterHours,
   AtomicJoin,
   Logo,
-  PhoenixLink,
   Row,
   SideLabel,
   usd,
@@ -24,48 +21,10 @@ import {
   useQuotes,
 } from "./shared";
 import { CarryReview, quantity, spotUnits } from "./carry-review";
+import { useWalletUsdc } from "@/hooks/use-wallet-usdc";
+import { PhoenixFundsActions } from "./phoenix-funds";
 import { percent } from "./carry-history";
 
-function useWalletUsdc(authority: string | null) {
-  const { connection } = useConnection();
-  const [balance, setBalance] = useState<number | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    if (!authority) return;
-    const owner = new PublicKey(authority);
-    let active = true;
-    let timer: ReturnType<typeof setTimeout>;
-    async function read() {
-      try {
-        const { value } = await connection.getParsedTokenAccountsByOwner(
-          owner,
-          { mint: new PublicKey(USDC_MINT) },
-        );
-        const raw = value.reduce(
-          (sum, row) =>
-            sum + BigInt(row.account.data.parsed.info.tokenAmount.amount),
-          BigInt(0),
-        );
-        if (active) {
-          setBalance(Number(raw) / 1e6);
-          setError(false);
-        }
-      } catch {
-        if (active) {
-          setBalance(null);
-          setError(true);
-        }
-      }
-      if (active) timer = setTimeout(read, 5000);
-    }
-    void read();
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [authority, connection]);
-  return { balance, error };
-}
 
 // An unsigned, indicative swap quote also works before a wallet is connected.
 function useSpotEstimate(asset: CarryAsset, size: number) {
@@ -231,19 +190,23 @@ export function CarryTicket({
         Wallet USDC pays for the spot. Phoenix collateral covers the short’s
         margin and fee.
       </p>
+      {account?.state !== "uninitialized" && <PhoenixFundsActions />}
       <AtomicJoin legs={[{ side: "long" }, { side: "short" }]} />
       {afterHours(market) && <p className="notice">{afterHours(market)}</p>}
       {authority && issue && <p className="accountnote">
-        {issue}{" "}
-        {account?.state === "uninitialized" && <PhoenixLink />}
+        {issue}
       </p>}
-      <button
-        className="cta"
-        disabled={!!authority && !!issue}
-        onClick={() => (authority ? setReview(true) : setVisible(true))}
-      >
-        {authority ? "Review carry" : "Connect wallet"} <Icon name="next" />
-      </button>
+      {account?.state === "uninitialized" ? (
+        <PhoenixFundsActions className="funds-create" />
+      ) : (
+        <button
+          className="cta"
+          disabled={!!authority && !!issue}
+          onClick={() => (authority ? setReview(true) : setVisible(true))}
+        >
+          {authority ? "Review carry" : "Connect wallet"} <Icon name="next" />
+        </button>
+      )}
       {review && (
         <CarryReview
           asset={asset}

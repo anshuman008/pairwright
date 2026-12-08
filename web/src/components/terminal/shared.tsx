@@ -361,7 +361,7 @@ export function accountIssue({
   if (error) return "Phoenix account unavailable. Try again.";
   if (loading || !account) return "Checking your Phoenix account…";
   if (account.state === "uninitialized")
-    return "Activate this wallet on Phoenix to trade. Access requires an invitation and depends on your region.";
+    return "This wallet has no Phoenix account yet. Create one here to trade: no invite or referral code needed. Not available to US persons or in restricted regions.";
   if (!account.canTrade)
     return "This Phoenix account cannot place market orders.";
   return "";

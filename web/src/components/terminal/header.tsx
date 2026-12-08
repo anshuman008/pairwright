@@ -19,7 +19,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
     : !account
       ? "Checking account…"
       : account.state === "uninitialized"
-        ? "Activation required"
+        ? "No Phoenix account yet"
         : account.canTrade
           ? "Phoenix active"
           : "Trading unavailable";

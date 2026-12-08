@@ -17,11 +17,11 @@ import { CARRY_ASSETS } from "@/lib/phoenix/carry";
 import { CarrySpotLogo } from "./carry-spot-logo";
 import { openingBudget, solscanTx } from "@/lib/phoenix/pair";
 import { Icon } from "./icon";
+import { PhoenixFundsActions } from "./phoenix-funds";
 import { quantity } from "./carry-review";
 import {
   accountIssue,
   Dialog,
-  PhoenixLink,
   Row,
   slippage,
   usd,
@@ -195,16 +195,20 @@ export function HeldHedgeTicket({
       </p>
       {authority && issue && (
         <p className="accountnote">
-          {issue} {account?.state === "uninitialized" && <PhoenixLink />}
+          {issue}
         </p>
       )}
-      <button
-        className="cta"
-        disabled={!!authority && !!issue}
-        onClick={() => (authority ? setReview(raw) : setVisible(true))}
-      >
-        {authority ? "Review hedge" : "Connect wallet"} <Icon name="next" />
-      </button>
+      {account?.state === "uninitialized" ? (
+        <PhoenixFundsActions className="funds-create" />
+      ) : (
+        <button
+          className="cta"
+          disabled={!!authority && !!issue}
+          onClick={() => (authority ? setReview(raw) : setVisible(true))}
+        >
+          {authority ? "Review hedge" : "Connect wallet"} <Icon name="next" />
+        </button>
+      )}
       {review != null && (
         <HeldHedgeReview raw={review} onDismiss={() => setReview(undefined)} />
       )}
