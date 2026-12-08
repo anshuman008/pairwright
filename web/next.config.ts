@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // One switch for the stats page, its API and the sidebar link (inlined into the client at build time).
+  env: { NEXT_PUBLIC_STATS_PUBLIC: process.env.STATS_PUBLIC ?? "false" },
   async rewrites() {
     return {
       beforeFiles: ["www.pairwright.xyz", "pairwright.xyz"].map((value) => ({

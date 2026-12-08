@@ -37,6 +37,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
               ["/carry", "Carry", "layers"],
               ["/replay", "Replay", "history"],
               ["/positions", "Positions", "portfolio"],
+              ...(process.env.NEXT_PUBLIC_STATS_PUBLIC === "true" ? ([["/stats", "Stats", "activity"]] as const) : []),
             ] as const
           ).map(([href, title, icon]) => (
             <Link
