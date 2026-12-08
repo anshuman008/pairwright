@@ -114,7 +114,12 @@ export function ReplayChart({
         const isSelected = i === selectedDay,
           endHour = (i + 1) * 24,
           price = rows[isSelected ? hour : endHour].margin;
+        const dayHasRebalance = rows
+          .slice(i * 24 + 1, endHour + 1)
+          .some((r) => r.rebalanced);
         const center = left + (i + 0.5) * slot;
+        const tickEvery = lastDay > 10 ? Math.ceil(lastDay / 7) : width > 380 ? 1 : 2;
+        const showLabel = i % tickEvery === 0 || i === lastDay - 1;
         return (
           <g key={i}>
             {isMargin && (
@@ -122,22 +127,34 @@ export function ReplayChart({
                 <rect
                   x={center - slot * 0.25}
                   y={Math.min(y(0), y(price))}
-                  width={slot * 0.5}
+                  width={Math.max(2, slot * 0.5)}
                   height={Math.max(1, Math.abs(y(price) - y(0)))}
-                  rx="5"
-                  fill={isSelected ? "var(--brand-accent)" : `url(#${hatch})`}
+                  rx={lastDay > 10 ? "2.5" : "5"}
+                  fill={
+                    isSelected
+                      ? "var(--brand-accent)"
+                      : dayHasRebalance
+                        ? "rgba(74, 222, 128, 0.35)"
+                        : `url(#${hatch})`
+                  }
                 />
                 <circle
                   cx={center}
                   cy={y(price)}
-                  r="3"
-                  fill="#111214"
-                  stroke={isSelected ? "var(--brand-accent)" : "#ceced2"}
+                  r={dayHasRebalance ? "3.6" : "3"}
+                  fill={dayHasRebalance ? "#4ade80" : "#111214"}
+                  stroke={
+                    dayHasRebalance
+                      ? "#4ade80"
+                      : isSelected
+                        ? "var(--brand-accent)"
+                        : "#ceced2"
+                  }
                   strokeWidth="1.4"
                 />
               </>
             )}
-            {(width > 380 || i % 2 === 0) && (
+            {showLabel && (
               <text
                 x={isMargin ? center : Math.min(right - 12, x(endHour))}
                 y="195"

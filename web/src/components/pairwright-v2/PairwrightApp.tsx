@@ -1600,8 +1600,15 @@ export default function PairwrightApp() {
               </button>
               <button
                 type="button"
+                onClick={() => goTo('/replay')}
+                className="px-5 py-2.5 rounded-full text-[13px] font-normal bg-white/[0.06] border border-white/[0.15] text-[#F4F4F5] hover:bg-white/[0.11] transition-colors cursor-pointer"
+              >
+                Try Replay (No Wallet)
+              </button>
+              <button
+                type="button"
                 onClick={() => setProofModalTx(SAMPLE_PROOF_TX)}
-                className="px-5 py-2.5 rounded-full text-[13px] font-normal bg-white/[0.05] border border-white/[0.12] text-[#F4F4F5] hover:bg-white/[0.1] transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-full text-[13px] font-normal bg-white/[0.03] border border-white/[0.1] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/[0.08] transition-colors cursor-pointer"
               >
                 Simulate Atomic Proof
               </button>

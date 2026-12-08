@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { replayHours, replayPosition, replaySources } from "@/lib/carry-replay";
 import { quoteSwap, USDC_MINT } from "@/lib/jupiter";
@@ -69,17 +69,25 @@ function LiveExit({ row }: { row: Point }) {
 }
 
 export function CarryReplay() {
+  const has30d = replayHours.length > 200;
+  const [windowDays, setWindowDays] = useState<7 | 30>(has30d ? 30 : 7);
+  const [autoRebalance, setAutoRebalance] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const [budget, setBudget] = useState("100");
   const capital = Number(budget);
   const valid = capital >= 10 && capital <= 100000 && Number.isFinite(capital);
   const rows = useMemo(
-    () => replayPosition(valid ? capital : 100),
-    [valid, capital],
+    () => replayPosition(valid ? capital : 100, windowDays * 24, autoRebalance),
+    [valid, capital, windowDays, autoRebalance],
   );
+  const end = rows.length - 1;
+  const [hour, setHour] = useState(end);
+  const safeHour = Math.min(hour, end);
+  const row = rows[safeHour];
   const threshold = capital * 0.15;
   const breach = rows.findIndex((r) => r.margin < threshold);
-  const [hour, setHour] = useState(168);
-  const row = rows[hour];
+  const firstRebalance = rows.findIndex((r) => r.rebalanced);
+  const rebalanceCount = rows.filter((r) => r.rebalanced).length;
   const biggest = rows.reduce(
     (best, r, i) =>
       i >= 24 &&
@@ -95,18 +103,35 @@ export function CarryReplay() {
     breach < 0
       ? -1
       : rows.findIndex((r, i) => i > breach && r.margin >= threshold);
-  const end = rows.length - 1;
+
+  useEffect(() => {
+    if (!playing) return;
+    const step = windowDays === 30 ? 4 : 2;
+    const id = window.setInterval(() => {
+      setHour((prev) => {
+        const next = prev + step;
+        if (next >= end) {
+          setPlaying(false);
+          return end;
+        }
+        return next;
+      });
+    }, 75);
+    return () => window.clearInterval(id);
+  }, [playing, end, windowDays]);
+
   const events = [
     { hour: 0, name: "Hedge opened", icon: "entry" },
     { hour: breach, name: "First margin alert", icon: "alert" },
+    { hour: firstRebalance, name: "1-Tx margin rebalance", icon: "settled" },
     { hour: recovery, name: "Margin recovered", icon: "settled" },
     { hour: biggest, name: "Largest 24h move", icon: "activity" },
-    { hour: end, name: "Week closed", icon: "flag" },
+    { hour: end, name: windowDays === 30 ? "30-day window closed" : "Week closed", icon: "flag" },
   ] as const;
   const below = row.margin < threshold;
   const delta = row.pnl - row.spotPnl;
   const stamp = (i: number) =>
-    new Date(rows[i].time * 1000).toLocaleString("en-GB", {
+    new Date(rows[Math.min(i, end)].time * 1000).toLocaleString("en-GB", {
       day: "numeric",
       month: "short",
       hour: "2-digit",
@@ -114,10 +139,19 @@ export function CarryReplay() {
       timeZone: "UTC",
     });
   function inspect(i: number) {
-    setHour(i);
+    setPlaying(false);
+    setHour(Math.min(i, end));
     setMode(i === biggest ? "pnl" : "margin");
     timeline.current?.focus({ preventScroll: true });
     timeline.current?.closest("section")?.scrollIntoView({ block: "nearest" });
+  }
+  function togglePlay() {
+    if (playing) {
+      setPlaying(false);
+      return;
+    }
+    if (safeHour >= end) setHour(0);
+    setPlaying(true);
   }
   return (
     <main className="wrap workspace replay-page">
@@ -126,8 +160,26 @@ export function CarryReplay() {
           <h1>JitoSOL hedge replay</h1>
           <span className="recorded">
             <i className="dot" />
-            Recorded week
+            Recorded {Math.round(end / 24)}d
           </span>
+          {has30d && (
+            <div className="chart-mode" role="group" aria-label="Replay window">
+              {([7, 30] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={windowDays === d}
+                  onClick={() => {
+                    setPlaying(false);
+                    setWindowDays(d);
+                    setHour(d * 24);
+                  }}
+                >
+                  {d}D
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="replay-tools">
           <label>
@@ -145,11 +197,31 @@ export function CarryReplay() {
             </span>
           </label>
           <button
-            className="btn silver"
-            disabled={!valid || breach < 0}
-            onClick={() => inspect(breach)}
+            type="button"
+            className="replay-toggle"
+            aria-pressed={autoRebalance}
+            onClick={() => setAutoRebalance((v) => !v)}
           >
-            <Icon name="history" /> Inspect alert
+            <span className="toggle-dot" aria-hidden="true" />
+            With 1-Tx Rebalance
+            {autoRebalance && rebalanceCount > 0 && (
+              <span className="toggle-count">{rebalanceCount}×</span>
+            )}
+          </button>
+          <button
+            type="button"
+            className="outline replay-play"
+            disabled={!valid}
+            onClick={togglePlay}
+          >
+            {playing ? "❚❚ Pause" : `▶ Play ${Math.round(end / 24)}d`}
+          </button>
+          <button
+            className="btn silver"
+            disabled={!valid || (breach < 0 && firstRebalance < 0)}
+            onClick={() => inspect(breach >= 0 ? breach : firstRebalance)}
+          >
+            <Icon name="history" /> {breach >= 0 ? "Inspect alert" : "Inspect rebalance"}
           </button>
         </div>
       </div>
@@ -228,14 +300,14 @@ export function CarryReplay() {
               </div>
               <ReplayChart
                 rows={rows}
-                hour={hour}
+                hour={safeHour}
                 mode={mode}
                 threshold={threshold}
               />
               <div className="chart-key">
                 {mode === "margin" ? (
                   <>
-                    <span>Daily closes · selected bar shows hour {hour}</span>
+                    <span>Daily closes · selected bar shows hour {safeHour}</span>
                     <span className="threshold-key">
                       {usd(threshold)} alert
                     </span>
@@ -249,19 +321,22 @@ export function CarryReplay() {
               </div>
               <label className="scrub">
                 <span>
-                  Hour {hour} of {end}
+                  Hour {safeHour} of {end}
                 </span>
-                <span>{stamp(hour)} UTC</span>
+                <span>{stamp(safeHour)} UTC</span>
                 <input
                   ref={timeline}
                   className="form-range"
                   type="range"
                   min="0"
                   max={end}
-                  value={hour}
+                  value={safeHour}
                   aria-label="Replay hour"
-                  aria-valuetext={"Hour " + hour + ", " + date(row.time)}
-                  onChange={(e) => setHour(Number(e.target.value))}
+                  aria-valuetext={"Hour " + safeHour + ", " + date(row.time)}
+                  onChange={(e) => {
+                    setPlaying(false);
+                    setHour(Number(e.target.value));
+                  }}
                 />
               </label>
             </section>
