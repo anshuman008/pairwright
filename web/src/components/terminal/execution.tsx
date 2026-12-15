@@ -17,6 +17,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useMarkets, usePairs, usePairTrade } from "@/hooks/use-phoenix";
 import type { AccountState } from "@/lib/phoenix/account";
 import type { PairRecord } from "@/lib/pairs-store";
+import { addHedge, listHedges, type HedgeRecord } from "@/lib/hedge/plan";
 import type { MarketInfo } from "@/lib/phoenix/markets";
 import {
   DEFAULT_SLIPPAGE,
@@ -99,6 +100,8 @@ export type Intent = {
   pair?: PairRecord;
   /** USDC moved from the wallet into Phoenix ahead of the legs, in the same transaction. */
   depositUsd?: number;
+  /** Wallet Hedge: the basket this short covers, saved once the open confirms. */
+  hedge?: Pick<HedgeRecord, "beta" | "hedgeRatio" | "basket" | "basketUsdAtOpen">;
 };
 type Pending = { signature: string; symbols: string[] };
 const pendingEvent = "pairwright:pending-changed";
@@ -189,6 +192,22 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       keep,
     );
   }, [intent, state.signature, state.stage, uncertain]);
+  useEffect(() => {
+    if (state.stage !== "confirmed" || !state.signature || !intent?.hedge || intent.pair) return;
+    const pair = pairs.find((p) => p.openSig === state.signature);
+    const leg = pair?.legs[0];
+    if (!pair || !leg || listHedges(intent.authority).some((r) => r.id === pair.id)) return;
+    addHedge(intent.authority, {
+      ...intent.hedge,
+      id: pair.id,
+      createdAt: pair.createdAt,
+      openSig: pair.openSig,
+      symbol: leg.symbol,
+      units: leg.units,
+      entryPrice: leg.entryPrice,
+      status: "open",
+    });
+  }, [intent, pairs, state.signature, state.stage]);
   const locked = busy;
   const review = (next: Intent) => {
     if (
@@ -291,15 +310,19 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       "Waiting for the network to confirm the signature.",
     ],
     confirmed: [
-      closing ? "Pair closed" : "Pair opened",
+      closing ? (intent?.hedge ? "Hedge closed" : "Pair closed") : intent?.hedge ? "Hedge opened" : "Pair opened",
       closing
-        ? "Both sides settled together."
+        ? legs.length === 1
+          ? `The ${legs[0].symbol} ${legs[0].side} is closed.`
+          : "Both sides settled together."
         : deposit
-          ? `Deposited ${usd(deposit)} USDC and filled all legs in one transaction.`
-          : "All legs filled in one transaction.",
+          ? `Deposited ${usd(deposit)} USDC and filled ${legs.length === 1 ? "the order" : "all legs"} in one transaction.`
+          : legs.length === 1
+            ? "The order filled in one transaction."
+            : "All legs filled in one transaction.",
     ],
   };
-  let title = `${verb} ${pairName(legs)}?`;
+  let title = intent?.hedge ? `${verb} wallet hedge: short ${legs[0]?.symbol}?` : `${verb} ${pairName(legs)}?`;
   let message = "";
   if (state.stage === "failed") {
     if (uncertain) {
@@ -307,7 +330,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       message =
         "Confirmation is taking longer. Check the transaction before retrying.";
     } else if (protectedFill) {
-      title = "Pair protected";
+      title = intent?.hedge ? "Hedge protected" : "Pair protected";
       const failed =
         state.failedLeg != null ? legs[state.failedLeg]?.symbol : undefined;
       message =
@@ -353,7 +376,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       {intent && visible && (
         <Dialog title={title} onDismiss={dismiss}>
           <div aria-live="polite">
-            <AtomicJoin legs={legs} close={closing} stage={state.stage} />
+            {legs.length > 1 && <AtomicJoin legs={legs} close={closing} stage={state.stage} />}
             {state.stage === "idle" ? (
               <>
                 {deposit > 0 && (
@@ -407,7 +430,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
                 </p>
                 {issue && <p className="notice">{issue}</p>}
                 <button className="cta" disabled={!!issue} onClick={submit}>
-                  {verb} pair in {wallet?.adapter.name ?? "wallet"}{" "}
+                  {verb} {intent?.hedge ? "hedge" : "pair"} in {wallet?.adapter.name ?? "wallet"}{" "}
                   <Icon name="next" />
                 </button>
                 <button className="secondary" onClick={dismiss}>
@@ -446,12 +469,12 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
                     View on Solscan <Icon name="external" />
                   </a>
                 )}
-                {state.stage === "confirmed" && !closing && (
+                {state.stage === "confirmed" && !closing && !intent?.hedge && (
                   <ShareTrade legs={state.legs ?? legs} signature={state.signature} />
                 )}
                 {state.stage === "confirmed" && (
-                  <Link className="cta" href="/positions" onClick={dismiss}>
-                    View positions <Icon name="next" />
+                  <Link className="cta" href={intent?.hedge ? "/hedge" : "/positions"} onClick={dismiss}>
+                    {intent?.hedge ? "View hedge" : "View positions"} <Icon name="next" />
                   </Link>
                 )}
                 {state.stage === "failed" && !uncertain && (

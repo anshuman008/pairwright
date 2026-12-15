@@ -35,6 +35,7 @@ export function TerminalShell({ children }: { children: ReactNode }) {
             [
               ["/", "Trade", "trade"],
               ["/carry", "Carry", "layers"],
+              ["/hedge", "Hedge", "wallet"],
               ["/replay", "Replay", "history"],
               ["/positions", "Positions", "portfolio"],
               ...(process.env.NEXT_PUBLIC_STATS_PUBLIC === "true" ? ([["/stats", "Stats", "activity"]] as const) : []),

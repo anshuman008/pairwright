@@ -4,6 +4,7 @@ Pairwright is a trading terminal for hedged positions on Solana. It opens every 
 
 - **Pairs and baskets:** long one market and short another (two to four Phoenix perp legs), sized in USD.
 - **Cash-and-carry:** buy a Solana spot token and short the matching Phoenix perp in the same transaction, then collect the perp's funding while price moves roughly cancel out.
+- **Wallet Hedge:** cut the market risk of a whole wallet of Solana tokens without selling them. CoinGecko price history picks which Phoenix perp to short and how much, and shows how well that hedge held up on months it never saw.
 
 Other venues fill multi-leg trades one leg at a time, so a trader can end up with one leg open and the other missing. On Solana, a Jupiter swap and several Phoenix orders can share a single atomic transaction. Pairwright is built around that.
 
@@ -22,11 +23,48 @@ Other venues fill multi-leg trades one leg at a time, so a trader can end up wit
 | **Hedge Health** | For each open carry: how far the short has drifted from the wallet's spot, the estimated liquidation price and its distance from the mark, the collateral needed for a 30% buffer, and a warning when funding flips against the short. One transaction re-sizes the hedge. A buy-back is reduce-only, so it can never flip the position. **Rebalance margin** turns wallet-side spot gains into Phoenix margin. In one transaction it sells a solved fraction of the spot, buys back the same fraction of the short (reduce-only) and deposits the USDC, restoring a 35% liquidation buffer while the hedge stays neutral. |
 | **Phoenix account** | No Phoenix account yet? **Create Phoenix account** opens one from Pairwright through Phoenix's builder onboarding: the wallet signs once (about 0.014 SOL of rent), and Phoenix co-signs and submits. The browser calls Phoenix directly, so Phoenix's own access and region checks apply. **Deposit USDC** and **Withdraw** move margin between the wallet and Phoenix, each as its own transaction. These sit in the pair ticket, the carry tickets and Positions. |
 | **Positions** | Pairs and carries opened on this device. Closing a carry sells the spot and buys back the short in one transaction, capping each leg at the recorded and available amounts. |
+| **Wallet Hedge** | Paste any Solana wallet, or connect your own. Every token is priced and checked with CoinGecko data. Pairwright finds the Phoenix perp that best offsets the wallet's daily moves, sizes the short, and reports how much risk it removed on held-out months. It compares holding, hedging and selling, lists the holdings the hedge can't help with, and opens the short with one signature. See [Wallet Hedge](#wallet-hedge). |
 | **Replay and alerts** | A seven-day carry replay that needs no wallet. Optional Web Push alerts fire when free margin drops below a threshold. |
 
 ### Why Hedge Health matters
 
 The spot side of a carry sits in the wallet, and Phoenix only sees the short. When the price rises, the spot gains in the wallet while the short loses margin on Phoenix. A position can be fully hedged in dollar terms and still be liquidated. Pairwright shows the liquidation distance before opening: it warns below 30% and blocks below 15%. It then keeps monitoring the open position.
+
+## Wallet Hedge
+
+Most Solana tokens have no perp, so a holder who wants less risk usually has to sell into a thin pool. Wallet Hedge offers another way: keep the tokens and short a liquid Phoenix perp that moves with them.
+
+A single long-tail token is usually a poor fit for this. Most of its moves are its own, and no perp tracks them. A wallet of many tokens is different: their individual moves partly cancel out, and what remains follows the market. Wallet Hedge works on the whole wallet and says plainly which holdings it can't help with.
+
+![Wallet Hedge on a 14-token wallet: SOL short recommended, 71% less daily variance in the latest held-out month](docs/screens/wallet-hedge-overview.webp)
+
+**How it works** (`/hedge`, API `GET /api/hedge?owner=…`):
+
+1. **Holdings.** Reads the wallet's native SOL and every SPL and Token-2022 balance, and prices each one with CoinGecko.
+2. **Quality filters.** Stablecoins are set aside. A token is left out of the measured basket if it has under $10k of DEX liquidity, a median daily volume under $5k, or a stale price on more than 25% of the last 90 days. Stale prices matter because a dead token quoted in SOL "tracks" SOL perfectly and would fake a great hedge. Tokens with under 121 days of history are left out too. Each exclusion is shown with its reason.
+3. **Candidates.** The basket's daily returns, weighted by current value, are regressed on nine Phoenix perps: SOL, BTC, ETH, kBONK, FARTCOIN, PUMP, JUP, JTO and RAY. The size of the short is beta × basket value.
+4. **Held-out test.** Over three rolling months, the hedge is chosen and sized on 90 days of data, then scored on the following 30 days it never saw. The score is `1 − variance(hedged returns) / variance(unhedged returns)`. A hedge is recommended only if the median held-out month removed at least 25% of daily swings and no month made the basket riskier. Otherwise the page says "Not recommended" and still shows the numbers.
+5. **Per holding.** For each token: its beta, its own held-out result, its share of the risk left after hedging, and a sell quote from Jupiter. CoinGecko security data is shown alongside: mint and freeze authority, top-10 holder share and trust score. When Phoenix lists the token itself, Pairwright says to hedge it directly.
+6. **Ticket and monitoring.** The short opens through the same simulate-sign-confirm flow as pairs, with an optional USDC deposit in the same transaction. Afterwards Pairwright re-reads the wallet each minute. It shows the basket value against the short, the drift from the target size, and the P&L of each side.
+
+**Results on real wallets** (Dec 15, 2026). The wallets are active traders found through CoinGecko's pool-trades endpoint. Each figure is the share of daily variance the hedge removed in held-out months:
+
+| Wallet | Measured holdings | Hedge | Held-out months (newest first) | Median single-token result |
+|---|---|---|---|---|
+| `5icDGB…` | 18 tokens, $9.9k | SOL, β 0.77 | 72%, 38%, 80% | 30% |
+| `GczJwr…` | 14 tokens, $12.1k | SOL, β 0.87 | 71%, 48%, 46% | 25% |
+| `GRa9Wb…` | 15 tokens, $4.6k | SOL, β 0.77 | 78%, 36%, 35% | 25% |
+| `HYN99R…` | 4 tokens, $19.8k | FARTCOIN, β 0.74 | 68%, 56%, 72% | 61% |
+| `5g1mPD…` | 24 tokens, $2.1M | SOL, β 0.98 | 98%, 90%, 94% | 63% |
+| `89sAtu…` | 11 tokens, $0.9k | **not recommended** | −413%, −59%, 43% | 26% |
+
+The last wallet holds one token (CRIME) with a beta of 5 that accounts for 92% of the risk left after hedging, so no perp works for it. This is the case the held-out test is there to catch.
+
+These are risk measurements, not performance claims. They exclude funding, fees and slippage, which the ticket shows separately. The windows overlap in market regime, and correlations can break.
+
+| Per-holding results and token risk | A wallet the held-out test rejects |
+|---|---|
+| ![Holdings table with beta, held-out verdict, residual risk share, Jupiter sell cost and CoinGecko token-risk flags](docs/screens/wallet-hedge-holdings.webp) | ![Not recommended: the hedge made the basket riskier in 2 of 3 held-out months](docs/screens/wallet-hedge-unreliable.webp) |
 
 ## Screenshots
 
@@ -57,13 +95,18 @@ Live transactions on Solana mainnet from the test wallet:
 | Margin rebalance on a live $5 JitoSOL / SOL carry: sell 40% of the spot, reduce-only buyback of 0.04 SOL, deposit $2.47 into Phoenix, in one transaction (994 bytes) | [5RUp39…](https://solscan.io/tx/5RUp39jmBjBsWGZakffaJGeCyGr6c4KCUVeSUurUtmGq4SVuPABn9PQMiVRWQXumkFePXDEGxop1J6ZXsB61E6pB) |
 | Flight builder registration at 2 bps | [ocNsjx…](https://solscan.io/tx/ocNsjxNbAK13esDmsTa8z7auAnHGCtui11fYo2SSgY8voLi5L9ZB8GmWWTfp9JmpSPCf6ud5VLWgbZ9v8cHXAJX) |
 | Lookup table creation | [5S64N6…](https://solscan.io/tx/5S64N6apmRFf6Yxw7DRRwAZMnK1RtKYVVJuCHjYj5x1hoaA3sHqR1CZ3J1U47s8wT3g8WWvVtZTW4GaX9tez4bUw) |
+| Wallet Hedge open: short 103 FARTCOIN ($5.90) against the test wallet's $12 SOL and JitoSOL basket | [5xqTZb…](https://solscan.io/tx/5xqTZbgENDTYQoQkgW7xxNeobGzsHkkaDyT9FpQQ7NvuWtcFHF8rJKt9X458ZAiHmGLwpdDJPJCe4pvi9uMDEwPf) |
+| Same hedge close: reduce-only buy-back of 103 FARTCOIN | [5GuLwp…](https://solscan.io/tx/5GuLwp1UE7HANFnhgxem8rywfdqgVYz3r8yaDFWg4RMgcysGkKuqKamge4TqkXDRU94aRKJZQobi89dC2TyZt6iL) |
 
 The NVDAx carry round trip cost $0.0056 in trading costs plus 0.0016 SOL in network fees, and left no residual spot or position.
+
+The Wallet Hedge round trip went through the app itself: `/hedge`, the hedge ticket, the review dialog's simulation, and the open-hedge card's Close button. A Wallet Standard test wallet driven by Playwright signed both transactions, with the key kept outside the page. Trading fees were about $0.002 each way, plus 0.00002 SOL in network fees per transaction.
 
 ## Try the app
 
 1. Install Node.js 22.13 or newer.
-2. Set `SOLANA_RPC_URL` in `web/.env.local` to a Solana mainnet RPC endpoint. It is used only by the server-side `/api/rpc` proxy and never reaches the browser.
+2. Set `SOLANA_RPC_URL` in `web/.env.local` to a Solana mainnet RPC endpoint. It is used only on the server and never reaches the browser.
+   Set `COINGECKO_API_KEY` to a CoinGecko Pro or Analyst key, which Wallet Hedge needs. The token OHLCV endpoint is not on the free Demo plan. Like the RPC URL, the key is read only by server routes.
 3. Run `npm run dev -- --port 3100` from `web`, then open [Pairwright locally](http://localhost:3100).
 
 ```sh
@@ -88,6 +131,25 @@ Optional settings:
 - **Liquidation price** treats the account's other positions as fixed. It uses the maintenance ratio Phoenix reports for the account, or half the initial margin when the account has no positions. Phoenix makes the final margin decision.
 - **Spot mapping:** a market is listed only if a Jupiter-verified token with the matching ticker (an xStock for equities) prices within 3% of the Phoenix mark. This rejected 21 lookalike tokens. Rebuild it with `python3 scripts/build-spot-map.py src/lib/phoenix/spot-map.json`.
 
+## How CoinGecko API is used
+
+CoinGecko is the data source for Wallet Hedge. Without it there is no price, no history and no hedge. Every call runs on the server (`web/src/lib/server/coingecko.ts`). Each response is cached in memory for 1 minute to 6 hours, depending on the endpoint, and requests are rate limited. The key never reaches the browser.
+
+| Endpoint | What Pairwright uses it for |
+|---|---|
+| `GET /onchain/networks/solana/tokens/multi/{addresses}` | Price, symbol, decimals, logo, liquidity (`total_reserve_in_usd`) and 24h volume for every token in the wallet, 50 per call. Also re-prices an open hedge's basket. |
+| `GET /onchain/networks/solana/tokens/{address}/ohlcv/day?include_empty_intervals=true` | 180 days of daily closes and volume per token, used for the beta fit, the held-out test and stale-price detection. Empty days are kept as zero-volume days so stale prices show up. |
+| `GET /coins/{id}/market_chart?interval=daily` | Daily SOL, BTC and ETH prices, used for those hedge candidates and for the wallet's native SOL. |
+| `GET /onchain/networks/solana/tokens/{address}/info` | Mint and freeze authority, holder count, top-10 holder share, GT score and honeypot flag. |
+
+CoinGecko data is credited as "Data provided by CoinGecko" wherever it is shown.
+
+## How Solana is used
+
+- **Reads:** the wallet's native SOL and its SPL Token and Token-2022 accounts (`getBalance`, `getTokenAccountsByOwner`), through a server-side RPC endpoint.
+- **Writes:** every trade is a Solana transaction the user's wallet signs. A Wallet Hedge is a Phoenix perp short, optionally preceded in the same transaction by a USDC deposit into Phoenix. Pairs and carries put several Phoenix orders, plus a Jupiter swap for carries, into one atomic transaction. Transactions are simulated before signing.
+- **Quotes:** Jupiter sell quotes price the "sell everything instead" alternative.
+
 ## Verification
 
 From `web`, run `npm run lint` and `npm run build`. With the app running on port 3100, these scripts check the trading paths. Only `carry-live.mts` and `funds-live.mts` send transactions.
@@ -98,6 +160,7 @@ From `web`, run `npm run lint` and `npm run build`. With the app running on port
 | `scripts/carry-scan.mts [usd] [top]` | Ranks the scanner and prices the top rows with live quotes |
 | `scripts/sim-legs.mts <address> SYM:side:usd … [--deposit usd]` | Simulates any pair or basket, optionally with a wallet → Phoenix deposit in front, and prints the transaction size and Phoenix's failure logs |
 | `scripts/sim-funds.mts <address> deposit\|withdraw <usd>` | Simulates a standalone wallet ↔ Phoenix USDC transfer and prints its size and any Phoenix error |
+| `scripts/hedge-check.mts [wallet]` | Checks the hedge maths on synthetic series with a known beta: the fit, the held-out variance reduction, walk-forward selection, basket beta, the residual-risk split and the ticket arithmetic. With a wallet, it also prints the live `/api/hedge` analysis |
 | `scripts/carry-live.mts <PERP> <usd ≤ 10>` | **Sends real transactions.** Opens a small carry, reads Hedge Health on the live position, then closes it. Needs `PHOENIX_PRIVATE_KEY` |
 | `scripts/funds-live.mts status\|deposit\|withdraw <usd ≤ 5>\|onboard` | **Sends real transactions.** Moves USDC between the wallet and Phoenix, or creates a Phoenix account for a new throwaway wallet funded with 0.02 SOL and sweeps the leftover SOL back. Needs `PHOENIX_PRIVATE_KEY` |
 
@@ -110,7 +173,19 @@ Prefix each with `APP_ORIGIN=http://localhost:3100 npx tsx`. The simulations onl
 - Positions are tracked in the browser's local storage. Phoenix nets positions per market, so the app blocks opening a pair or carry in a market where the account already holds a position.
 - Lot rounding leaves small hedge drift at tiny sizes, about 2.6% on a $5 NVDA carry.
 - The mainnet carry round trip above was signed from a script. Scanner-opened carries are otherwise verified by simulation, so run a small browser-wallet round trip before relying on them.
+- Wallet Hedge analyses the 25 largest holdings and needs 121 days of history per token. Its basket weights are today's holdings, so tokens bought or sold during the test months are not modelled. A Phoenix market that already holds a position can't be used for a new hedge, for the same netting reason as above.
 
 ## Built for
 
-The Solana Perps & Prediction Markets hackathon. Everything in this repository was built during the event, in December 2026.
+- **Solana Perps & Prediction Markets hackathon** (Dec 2026): Pairwright itself, built Dec 5–10, 2026. That covers pairs and baskets, cash-and-carry, the carry scanner, Hedge Health, margin rebalance, Phoenix account and funds, and sharing.
+- **Long Tail hackathon by CoinGecko and Superteam** (Dec 1–15, 2026, Trading & Financial Markets track): **Wallet Hedge**, built Dec 15, 2026. It is new and separate from the features above:
+  - the `/hedge` page and its components;
+  - `GET /api/hedge` and `/api/hedge/basket`;
+  - the CoinGecko client (`web/src/lib/server/coingecko.ts`);
+  - the wallet analysis (`web/src/lib/server/wallet-hedge.ts`);
+  - the hedge maths and ticket helpers (`web/src/lib/hedge/`);
+  - `web/src/hooks/use-wallet-hedge.ts`;
+  - `scripts/hedge-check.mts`;
+  - the hedge record kept with the existing review flow.
+
+Everything in this repository was built in December 2026, inside both events' windows.
